@@ -1,4 +1,4 @@
-import React, {createContext, useState} from 'react';
+import React, {createContext, useEffect, useState} from 'react';
 import { signInWithEmailAndPassword, createUserWithEmailAndPassword, signOut } from 'firebase/auth';
 import * as Location from 'expo-location';
 import { Alert, useWindowDimensions } from 'react-native';
@@ -11,8 +11,20 @@ export const AuthProvider = ({children}) => {
   const [currentUserId, setCurrentUserId] = useState(null);
   const [loading, setLoading] = useState(false);
   const [location, setLocation] = useState(null);
-  const [churches, setChurches] = useState(null);
+  const [errorMsg, setErrorMsg] = useState(null);
   const { height, width } = useWindowDimensions();
+  
+  useEffect(() => {(async () => {
+    let { status } = await Location.requestForegroundPermissionsAsync();
+    if (status !== 'granted') {
+      setErrorMsg('Permission to access location was denied');
+      return;
+    }
+
+    let location = await Location.getCurrentPositionAsync({});
+    setLocation(location);
+  })();
+  }, []);
 
   
   async function _getLocationAsync (isknown) {
@@ -66,8 +78,6 @@ export const AuthProvider = ({children}) => {
         setLoading,
         location,
         setLocation,
-        churches,
-        setChurches,
         _getLocationAsync,
         showNavBar,
         login: async (email, password) => {

@@ -16,13 +16,16 @@ import { auth } from '../../../firebase.js';
 SplashScreen.preventAutoHideAsync();
 
 export const Routes = () => {
-    const { currentUserId, setCurrentUserId } = useContext(AuthContext);
+  const { currentUserId, setCurrentUserId } = useContext(AuthContext);
   const [appIsReady, setAppIsReady] = useState(false);
-
   const {user, setUser} = useContext(AuthContext);
-  if (auth.currentUser != null){
-    setCurrentUserId(auth.currentUser.uid);
-  }
+  
+  useEffect(() => {
+    // Update state here
+    if (auth.currentUser != null){
+      setCurrentUserId(auth.currentUser.uid);
+    }
+  }, []); // Empty dependency array means this effect runs once on mount
 
   // const onLayoutRootView = useCallback(async () => {
   //   console.log("onLayoutRootView");

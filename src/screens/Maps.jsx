@@ -1,16 +1,17 @@
 import React from 'react';
-import {StyleSheet, View,} from 'react-native';
+import {StyleSheet, View, useWindowDimensions,} from 'react-native';
 import SearchBar from '../components/maps/SearchBar.jsx';
 import Filter from '../components/maps/Filter.jsx';
 import ViewMap from '../components/maps/ViewMap.jsx';
 
 export default function Maps() {
+  const { height, width } = useWindowDimensions();
   return (
     <View style={styles.container}>
       <View
         style={{
           flex: 1,
-          width: Globals.globalDimensions.width-41,
+          width: width-41,
           height: 55,
           flexDirection: 'row',
           marginHorizontal: 18,
@@ -31,7 +32,7 @@ export default function Maps() {
       </View>
       <View
         style={{
-          marginTop: Globals.globalDimensions.height * 0.0480295567,
+          marginTop: height * 0.0480295567,
           bottom: 0,
           zIndex: -1,
         }}

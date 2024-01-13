@@ -1,16 +1,26 @@
-import React, { createRef, useContext } from "react";
-import { View, TouchableOpacity, Image, Animated, StyleSheet, Platform, useWindowDimensions } from "react-native";
+import React, { createRef, useContext, useEffect, useRef } from "react";
+import { View, TouchableOpacity, Image, Text, Animated, StyleSheet, Platform, useWindowDimensions, Dimensions, ScrollView, Alert } from "react-native";
 import MapView, { Marker } from 'react-native-maps';
 import GlobalStyles from "../../GlobalStyles";
-import { LinearGradient } from 'expo-linear-gradient';
-import GlobalFunctions from "../../GlobalFunctions.js";
 
 import CurrentLocationIcon from "../../assets/icons/currentlocation.svg";
 import { AuthContext } from "../global/AuthProvider";
+import churches from "../../../churches.js";
+import { FontAwesome } from '@expo/vector-icons';
+
+const { width, height } = Dimensions.get("window");
+    
+const CARD_HEIGHT = height / 14;
+const CARD_WIDTH = (height / 3) - 50;
 
 export default function ViewMap() {
-  const { location, churches } = useContext(AuthContext);
+  const { location, _getLocationAsync } = useContext(AuthContext);
   const { height, width } = useWindowDimensions();
+  const indexRef = useRef(0);
+  const animation = useRef(new Animated.Value(0));
+  const regionTimeout = useRef(null);
+  const mapView = createRef();
+  const scrollRef = useRef();
   let curlat = location ? location.coords.latitude : 40.730610;
   let curlong = location ? location.coords.longitude : -73.935242;
 
@@ -228,10 +238,8 @@ export default function ViewMap() {
       }
   ]
 
-  const mapView = createRef();
-
   function currentLocAnimate() {
-    mapView.current.animateToRegion({
+    mapView.current?.animateToRegion({
       latitude: curlat, 
       longitude: curlong,
       latitudeDelta: 0.004757,
@@ -240,17 +248,89 @@ export default function ViewMap() {
   }
   
   const animateMap = () => {
-    GlobalFunctions._getLocationAsync(true);
+    _getLocationAsync(true);
     currentLocAnimate();
   }
 
-  const onMarkerPress = (marker) => {
-    mapView.current.animateToRegion({
-      ...marker.coordinate,
+  const onMarkerPress = (marker, index) => {
+    mapView.current?.animateToRegion({
+      latitude: marker.geometry.location.lat,
+      longitude: marker.geometry.location.lng,
       latitudeDelta: 0.004757,
       longitudeDelta: 0.006866,
     }, 1000)
+    scrollRef.current.scrollToIndex({ index, animated: true, viewPosition: 0.5 })
   }
+
+  async function onCardPress(marker, index) {
+    mapView.current?.animateToRegion({
+      latitude: marker.geometry.location.lat,
+      longitude: marker.geometry.location.lng,
+      latitudeDelta: 0.004757,
+      longitudeDelta: 0.006866,
+    }, 1000)
+    // also center the card
+    scrollRef.current.scrollToIndex({ index, animated: true, viewPosition: 0.5 })
+  }
+
+  useEffect(() => {
+    indexRef.current = 0;
+    animation.current = new Animated.Value(0);
+
+    const animatedListener = animation.current.addListener(({ value }) => {
+      let index = Math.floor(value / CARD_WIDTH + 0.3);
+
+      // Additional logic to handle boundaries
+      if (index >= churches["results"].length) {
+        index = churches["results"].length - 1;
+      }
+      if (index <= 0) {
+        index = 0;
+      }
+
+      clearTimeout(regionTimeout.current);
+      regionTimeout.current = setTimeout(() => {
+        if (indexRef.current !== index) {
+          indexRef.current = index;
+          // Assuming you have access to mapRef for the Animated.MapView
+          mapView.current?.animateToRegion(
+            {
+              latitude: churches["results"][index].geometry.location.lat,
+              longitude: churches["results"][index].geometry.location.lng,
+              latitudeDelta: region.latitudeDelta,
+              longitudeDelta: region.longitudeDelta,
+            },
+            350
+          );
+        }
+      }, 10);
+    });
+
+    return () => {
+      // Clean-up logic here (equivalent to componentWillUnmount)
+      animation.current.removeListener(animatedListener);
+      clearTimeout(regionTimeout.current);
+    };
+  }, []);
+
+  const interpolations = churches["results"].map((marker, index) => {
+    const inputRange = [
+      (index - 1) * CARD_WIDTH,
+      index * CARD_WIDTH,
+      (index + 1) * CARD_WIDTH,
+    ];
+    const scale = animation.current.interpolate({
+      inputRange,
+      outputRange: [1, 2.5, 1],
+      extrapolate: 'clamp',
+    });
+    const opacity = animation.current.interpolate({
+      inputRange,
+      outputRange: [0.35, 1, 0.35],
+      extrapolate: 'clamp',
+    });
+    return { scale, opacity };
+  });
 
   return (
   <View>
@@ -311,38 +391,130 @@ export default function ViewMap() {
           }}
         />
       </Marker>
-      {churches.map((marker, index) => {
+      {churches["results"].map((marker, index) => {
+        const scaleStyle = {
+          transform: [
+            {
+              scale: interpolations[index].scale,
+            },
+          ],
+        };
         return(
-          <Marker key={index} coordinate={marker.coordinate} 
+          <Marker key={index} coordinate={{latitude: marker.geometry.location.lat, longitude: marker.geometry.location.lng}}
             anchor={{x: 0.5, y: 0.5}} 
-            onPress={(e) => onMarkerPress(marker)}
+            onPress={(e) => onMarkerPress(marker, index)}
           >
-            <LinearGradient
-              colors={['#FBAB11','#FB1111']}
-              style={{
-                width: 47,
-                height: 47,
-                borderRadius: 25,
-              }}
-            >
-              <Animated.View style={[styles.markerWrap]}>
-                <Animated.Image
-                  source={{uri: marker.image}}
-                  style={[styles.marker,]}
-                  resizeMode="cover"
-                />
-              </Animated.View>
-            </LinearGradient>
+            <Animated.View style={[styles.markerWrap, scaleStyle]}>
+              <Animated.Image
+                source={{uri: `https://maps.googleapis.com/maps/api/place/photo?maxwidth=400&photoreference=${marker.photos?.[0]?.photo_reference}&key=${process.env.EXPO_PUBLIC_API_GOOGLE_API_KEY}`}}
+                style={styles.marker}
+                resizeMode="cover"
+              />
+            </Animated.View>
           </Marker>
         )
       })}
     </MapView>
+        <Animated.FlatList
+          ref={scrollRef}
+          initialScrollIndex={1}
+          onScrollToIndexFailed={(info) => {
+            const wait = new Promise((resolve) => setTimeout(resolve, 500));
+            wait.then(() => {
+              scrollRef.current?.scrollToIndex({ index: info.index, animated: true });
+            });
+          }}
+          horizontal
+          scrollEventThrottle={1}
+          showsHorizontalScrollIndicator={false}
+          snapToInterval={CARD_WIDTH}
+          onScroll={Animated.event([{ nativeEvent: { contentOffset: { x: animation.current } }}], { useNativeDriver: true })}
+          style={styles.scrollView}
+          contentContainerStyle={styles.endPadding}
+          data={churches["results"]}
+          keyExtractor={(item, index) => String(index)}
+          renderItem={({ item: marker, index }) => (
+            <TouchableOpacity style={styles.card} onPress={() => onCardPress(marker, index)}>
+              <Image source={{uri: `https://maps.googleapis.com/maps/api/place/photo?maxwidth=400&photoreference=${marker.photos?.[0]?.photo_reference}&key=${process.env.EXPO_PUBLIC_API_GOOGLE_API_KEY}`}}
+                style={styles.cardImage} resizeMode="cover"
+              />
+              <View style={styles.textContent}>
+                <Text numberOfLines={1} style={styles.cardtitle}>
+                  {marker.name}
+                </Text>
+                <Text numberOfLines={1} style={styles.cardAddress}>
+                  {marker.formatted_address}
+                </Text>
+              </View>
+              <FontAwesome.Button
+                style={{ flex: 1, justifyContent: 'center', alignItems: 'center', textAlign: 'center', marginRight: 0 }}
+                name="arrow-right"
+                size={25}
+                backgroundColor={GlobalStyles.colorSet.primary1}
+                color = {"white"}
+                iconStyle={{ marginLeft: 4, marginRight: 4 }}
+                onPress={() => Alert.alert("Pressed: " + marker.name, "This will take you to the church's page.")}
+              />
+            </TouchableOpacity>
+          )}
+        />
+      </View>
     </View>
-  </View>
   )
 }
 
 const styles = StyleSheet.create({
+  scrollView: {
+    position: "absolute",
+    bottom: 30,
+    left: 0,
+    right: 0,
+    paddingVertical: 10,
+  },
+  cardImage: {
+    flex: 2,
+    width: "100%",
+    height: "100%",
+    alignSelf: "center",
+    borderRadius: 12,
+  },
+  endPadding: {
+    paddingRight: width - CARD_WIDTH,
+  },
+  card: {
+    padding: 10,
+    elevation: 2,
+    backgroundColor: "#FFF",
+    marginHorizontal: 10,
+    shadowColor: "#000",
+    shadowRadius: 5,
+    shadowOpacity: 0.3,
+    shadowOffset: { x: 2, y: -2 },
+    height: CARD_HEIGHT,
+    width: CARD_WIDTH * 1.2,
+    overflow: "hidden",
+    borderRadius: 12,
+    flex: 1,
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    columnGap: '10%'
+  },
+  textContent: {
+    flex: 5,
+    textAlign: "center",
+  },
+  cardtitle: {
+    fontSize: 12,
+    marginTop: 5,
+    fontWeight: "bold",
+    textAlign: "center",
+  },
+  cardAddress: {
+    fontSize: 12,
+    color: "#444",
+    textAlign: "center",
+  },
   markerWrap: {
     alignItems: "center",
     justifyContent: "center",
@@ -356,7 +528,8 @@ const styles = StyleSheet.create({
     shadowOffset: {
       height: 1,
       width: 1
-    }
+    },
+    backgroundColor: "transparent",
   },
   marker: {
     width: 40,

@@ -94,6 +94,7 @@ const styles = StyleSheet.create({
     marginBottom: 40,
     width: '50%',
     height: '25%',
+    borderRadius: 12
   },
 
   inputView: {

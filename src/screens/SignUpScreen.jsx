@@ -16,7 +16,7 @@ const SignupScreen = ({navigation}) => {
     <View style={styles.container}>
       <Image 
         source={require('../assets/images/mainicon.jpeg')}
-        style={{marginBottom: 50, marginTop: 0}}
+        style={styles.image}
       />
       <Text style={styles.text}>Create an Account</Text>
 
@@ -73,7 +73,6 @@ const styles = StyleSheet.create({
     justifyContent: "center",
   },
   text: {
-    fontFamily: 'Gilroy',
     fontSize: 28,
     marginBottom: 50,
     color: GlobalStyles.colorSet.white,
@@ -85,7 +84,6 @@ const styles = StyleSheet.create({
     fontSize: 18,
     fontWeight: '500',
     color: GlobalStyles.colorSet.accent1,
-    fontFamily: 'Gilroy',
   },
   textPrivate: {
     flexDirection: 'row',
@@ -96,7 +94,12 @@ const styles = StyleSheet.create({
   color_textPrivate: {
     fontSize: 13,
     fontWeight: '400',
-    fontFamily: 'Gilroy',
     color: 'grey',
+  },
+  image: {
+    marginBottom: 40,
+    width: '50%',
+    height: '25%',
+    borderRadius: 12
   },
 });
