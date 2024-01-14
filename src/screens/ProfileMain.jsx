@@ -5,10 +5,8 @@ import { AuthContext } from '../components/global/AuthProvider';
 import GlobalStyles from '../GlobalStyles';
 import { BlurView } from 'expo-blur';
 import * as ImagePicker from 'expo-image-picker';
-import {ref, getStorage, uploadBytes, getDownloadURL, getMetadata} from "firebase/storage";
 import {manipulateAsync} from 'expo-image-manipulator';
 import BottomSheet from '@gorhom/bottom-sheet';
-import Firebase from '../../firebase';
 
 import BlankPFP from '../assets/images/blankpfp.png';
 import ArrowDown from '../assets/icons/arrow-down.svg'; 
@@ -20,12 +18,11 @@ import LogoutIcon from '../assets/icons/logouticon.svg';
 import GlobalFunctions from '../GlobalFunctions.js';
 
 export default function ProfileMain({navigation}) {
-  const { logout, currentUserId } = useContext(AuthContext);
+  const { logout, currentUserId, showNavBar } = useContext(AuthContext);
   const [following, setFollowing] = useState(false);
   const [uploading, setUploading] = useState(null);
   const [image, setImage] = useState(null); 
   const { height, width } = useWindowDimensions();
-  let istrue = null;
 
   const bottomSheetRef = useRef(BottomSheet);
   const snapPoints = useMemo(() => [0.1, '25%'], []);
@@ -40,7 +37,7 @@ export default function ProfileMain({navigation}) {
     try {
       setUploading(true);
 
-      if (!pickerResult.cancelled) {
+      if (!pickerResult.canceled) {
         const width = pickerResult.width;
         const height = pickerResult.height;
         const manipResult = await manipulateAsync(
@@ -60,298 +57,224 @@ export default function ProfileMain({navigation}) {
     }
   }
 
-  const uploadImageAsync = async (uri, folder) => {
-    const blob = await new Promise((resolve, reject) => {
-      const xhr = new XMLHttpRequest();
-      xhr.onload = () => {
-        resolve(xhr.response);
-      };
-      xhr.onerror = function (e) {
-        console.log(e);
-        reject(new TypeError("Network request failed"));
-      };
-      xhr.responseType = "blob";
-      xhr.open("GET", uri, true);
-      xhr.send(null);
-    });
-  
-    const fileRef = ref(getStorage(Firebase), `userImages/${folder}/${currentUserId}`);
-    const result = await uploadBytes(fileRef, blob);
-    
-    blob.close();
-  
-    return await getDownloadURL(fileRef);
-  }
-
   useEffect(() => {
-    console.log('useffect ran');
     const unsubscribe = navigation.addListener('focus', () => {
-      GlobalFunctions.showNavBar(navigation)
+      showNavBar(navigation)
     });
   
     return unsubscribe;
   }, [navigation]);
 
   return (
-    <ScrollView style={{width: width, flexDirection: 'column', flex: 1,}}>
-      <View style={{top: 0,flex: 1,flexDirection: 'row',position: 'absolute',width: '100%',}}>
-        <View style={{overflow: 'hidden',height: 45,top: 40,borderRadius: 15,zIndex: 999,left: 15,}}>
-          <BlurView intensity={13}> 
-            <View 
-                style={{
-                  fontSize: 14,
-                  backgroundColor: 'rgba(255, 255, 255, 0.1)',
-                  borderRadius: 15,
-                  padding: 11,
-                  height: 45,
-                  zIndex: 999,
-                }}
-              >
-                <Text style={{
-                  color: 'white', 
-                  fontFamily: GlobalStyles.fontSet.fontsemibold, 
-                  top: 3,
-                }}>
-                  Rezanmdesign
-                </Text> 
-              </View>
-          </BlurView>
-        </View>
-
-        <View style={{width: 45,overflow: 'hidden',zIndex: 999,borderRadius: 17, left: width * .537383178,top: 40,}}>
-          <BlurView intensity={13}>
-            <TouchableOpacity style={{backgroundColor: 'rgba(255, 255, 255, 0.1)', padding: 13,}}
-              onPress={() => 
-                {
-                  GlobalFunctions.hideNavBar(navigation);
-                  bottomSheetRef.current.expand();
-                }
-              }
-            >        
-              <Entypo name="dots-three-vertical" size={20} color={'white'} />
-            </TouchableOpacity>
-          </BlurView>
-        </View>
-        <Pressable
-          style={{position: 'absolute', top: 0, height: 165, width: '100%', zIndex: 1, backgroundColor: GlobalStyles.colorSet.neutral11, left: 0, }}
-          onPress={() => {pickImage('headers'), console.log('Image pressed')}}
-        >
-          {istrue ?
-            <Image
-              style={[profilestyles.bckgrndimg,
-                {
-                  height: 165,
-                }
-              ]}
-              source={{ uri: image }}
-            />
-          :
-            uploading ?
-              <ActivityIndicator color="#fff" animating size="large" />
-            :
-              image ?
-                <Image
-                  style={[profilestyles.bckgrndimg,
-                    {
-                      height: 165,
-                    }
-                  ]}
-                  source={{ uri: image }}
-                />
-              :
-                <View style={{flex: 1, flexDirection: 'row', justifyContent: 'center', alignItems: 'center', width: '100%', 
-                        backgroundColor: GlobalStyles.colorSet.neutral11}}
+    <View style={{flex: 1, backgroundColor: GlobalStyles.colorSet.primary1,}}>
+      <ScrollView style={{width: width, flexDirection: 'column', minHeight: height}}>
+        <View style={{top: 0,flex: 1,flexDirection: 'row',position: 'absolute',width: '100%',}}>
+          <View style={{overflow: 'hidden',height: 45,top: 40,borderRadius: 15,zIndex: 999,left: 15,}}>
+            <BlurView intensity={13}> 
+              <View 
+                  style={{
+                    fontSize: 14,
+                    backgroundColor: 'rgba(255, 255, 255, 0.1)',
+                    borderRadius: 15,
+                    padding: 11,
+                    height: 45,
+                    zIndex: 999,
+                  }}
                 >
-                  <View style={{flexDirection: 'row', alignItems: 'center', justifyContent: 'center', top: 15,}}>
-                    <UploadIcon />
-                    <Text style={{marginLeft: 8, color: 'white', fontFamily: GlobalStyles.fontSet.font, fontSize: 20,}}>
-                      Upload your header
-                    </Text>
-                  </View>
-                  
+                  <Text style={{
+                    color: 'white', top: 3,
+                  }}>
+                    Rezanmdesign
+                  </Text> 
                 </View>
-          }
-        </Pressable>
-        
-      </View>
-      <View 
-        style={[profilestyles.firstsection,{marginTop: height * .14,
-          marginBottom: height * .0182857143,}]}
-      >
-        <View style={[profilestyles.fpfp, {top: height < 900 && height * .0407608696,}]}>
-          <View 
-            style={[
-              profilestyles.fpfpP, 
-              {
-                top: -10,
-                width: width * .136,
-              }
-              ]}
-            >
-            <Text style={{
+            </BlurView>
+          </View>
+
+          <View style={{width: 45,overflow: 'hidden',zIndex: 999,borderRadius: 17, left: width * .537383178,top: 40,}}>
+            <BlurView intensity={13}>
+              <TouchableOpacity style={{backgroundColor: 'rgba(255, 255, 255, 0.1)', padding: 13,}}
+                onPress={() => 
+                  {
+                    GlobalFunctions.hideNavBar(navigation);
+                    bottomSheetRef.current.expand();
+                  }
+                }
+              >        
+                <Entypo name="dots-three-vertical" size={20} color={'white'} />
+              </TouchableOpacity>
+            </BlurView>
+          </View>
+          <Pressable
+            style={{position: 'absolute', top: 0, height: 165, width: '100%', zIndex: 1, backgroundColor: GlobalStyles.colorSet.neutral11, left: 0, }}
+            onPress={() => {pickImage('headers'), console.log('Image pressed')}}
+          >
+            {
+            // istrue ?
+            //   <Image
+            //     style={[profilestyles.bckgrndimg,
+            //       {
+            //         height: 165,
+            //       }
+            //     ]}
+            //     source={{ uri: image }}
+            //   />
+            // :
+              uploading ?
+                <ActivityIndicator color="#fff" animating size="large" />
+              :
+                image ?
+                  <Image
+                    style={[profilestyles.bckgrndimg,
+                      {
+                        height: 165,
+                      }
+                    ]}
+                    source={{ uri: image }}
+                  />
+                :
+                  <View style={{flex: 1, flexDirection: 'row', justifyContent: 'center', alignItems: 'center', width: '100%', 
+                          backgroundColor: GlobalStyles.colorSet.neutral11}}
+                  >
+                    <View style={{flexDirection: 'row', alignItems: 'center', justifyContent: 'center', top: 15,}}>
+                      <UploadIcon />
+                      <Text style={{marginLeft: 8, color: 'white', fontSize: 20,}}>
+                        Upload your header
+                      </Text>
+                    </View>
+                    
+                  </View>
+            }
+          </Pressable>
+          
+        </View>
+        <View 
+          style={[profilestyles.firstsection,{marginTop: height * .14, marginBottom: height * .0182857143,}]}
+        >
+          <View style={[profilestyles.fpfp, {top: height < 900 && height * .0407608696,}]}>
+            <View style={[profilestyles.fpfpP, { top: -10, width: width * .136 }]}
+              >
+              <Text style={{
                 color: 'white', 
-                fontFamily: GlobalStyles.fontSet.fontsemibold,
                 fontSize: 20,
                 paddingBottom: 4, 
-              }}
-            >
-              89.4k
-            </Text>
-            <Text 
-              style={{
+              }}>
+                89.4k
+              </Text>
+              <Text style={{
                 color: GlobalStyles.colorSet.secondary6,
                 fontSize: 13,
-                fontFamily: GlobalStyles.fontSet.font,
-              }}
+              }}>
+                Followers
+              </Text>
+            </View>
+            <View style={[profilestyles.fpfpP, { paddingHorizontal: 75, width: width * .136, }]} >
+              <Image source={BlankPFP} style={{ width: width * .266666667, height: width * .266666667, borderRadius: 16 }} />
+            </View>
+            <View 
+              style={[profilestyles.fpfpP, {
+                top: -10,
+                width: width * .154666667,
+              }]} 
             >
-              Followers
+              <Text 
+                style={{
+                  color: 'white', 
+                  fontSize: 20, 
+                  paddingBottom: 4, 
+                }}
+              >
+                100
+              </Text>
+              <Text 
+                style={[
+                  profilestyles.grays, 
+                  {
+                    fontSize: 13,
+                  }
+                ]}
+              >
+                Following
+              </Text>
+            </View>
+          </View>
+
+          <View 
+            style={{marginTop: height < 900 ? height * .06 : 
+              height * .0172786177,}}
+          >
+            <Text style={{  color: 'white',   fontSize: 20 }}>
+              Reza Nezhadmusavi
+              <Text style={{color: GlobalStyles.colorSet.secondary6, fontSize: 15,}}
+              > | Product Designer</Text>
             </Text>
           </View>
           <View 
             style={[
-              profilestyles.fpfpP,
-              { 
-                paddingHorizontal: 75,
-                width: width * .136,
+              profilestyles.profilebio, 
+              {
+                width: '74%',
+                justifyContent: 'center',
+                alignContent: 'center',
+                marginTop: 12,
               }
-            ]} 
-            class="column"
+            ]}
           >
-            <BlankPFP 
-              width={width * .266666667}
-              height={width * .266666667}
-            />
-          </View>
-          <View 
-            style={[profilestyles.fpfpP, {
-              top: -10,
-              width: width * .154666667,
-            }]} 
-          >
-            <Text 
-              style={{
-                color: 'white', 
-                fontFamily: GlobalStyles.fontSet.fontsemibold, 
-                fontSize: 20, 
-                paddingBottom: 4, 
-              }}
-            >
-              100
+            <Text style={{color: 'white', textAlign: 'center', fontSize: 15,}}>
+              Lorem ipsum dolor sit amet, consectetur adipiscing elit. Aliquam donec sem tristique a.
             </Text>
-            <Text 
+          </View>
+          <View style={[profilestyles.profilebuttons, {flex: 1, justifyContent: 'center',}]}>
+            <Pressable
+              onPress={() => [setFollowing(!following), console.log('following is ' + !following)]}
               style={[
-                profilestyles.grays, 
+                profilestyles.buttons, 
                 {
-                  fontFamily: GlobalStyles.fontSet.font,
-                  fontSize: 13,
+                  flexDirection: 'row',
+                  backgroundColor: following ? 'transparent' : GlobalStyles.colorSet.primary4,
+                  justifyContent: 'center',
+                  alignItems: 'center',
+                  marginRight: 4,
+                  width: width * .434666667,
+                  height: height > 900 ?  height * .0492610837 : height * .06,
+                  borderWidth: 2,
+                  borderColor: following ? GlobalStyles.colorSet.neutral5 : GlobalStyles.colorSet.primary4, 
                 }
               ]}
             >
-              Following
-            </Text>
-          </View>
-        </View>
-
-        <View 
-          style={{marginTop: height < 900 ? height * .06 : 
-            height * .0172786177,}}
-        >
-          <Text style={{  color: 'white',   fontSize: 20,  fontFamily: GlobalStyles.fontSet.fontsemibold,}}>
-            Reza Nezhadmusavi
-            <Text style={{color: GlobalStyles.colorSet.secondary6, fontSize: 15,}}
-            > | Product Designer</Text>
-          </Text>
-        </View>
-        <View 
-          style={[
-            profilestyles.profilebio, 
-            {
-              width: '74%',
-              justifyContent: 'center',
-              alignContent: 'center',
-              marginTop: 12,
-            }
-          ]}
-        >
-          <Text style={{color: 'white', fontFamily: GlobalStyles.fontSet.font, textAlign: 'center', fontSize: 15,}}>
-            Lorem ipsum dolor sit amet, consectetur adipiscing elit. Aliquam donec sem tristique a.
-          </Text>
-        </View>
-        <View style={[profilestyles.profilebuttons, {flex: 1, justifyContent: 'center',}]}>
-          <Pressable
-            onPress={() => [setFollowing(!following), console.log('following is ' + !following)]}
-            style={[
-              profilestyles.buttons, 
-              {
-                flexDirection: 'row',
-                backgroundColor: following ? 'transparent' : GlobalStyles.colorSet.primary4,
-                justifyContent: 'center',
-                alignItems: 'center',
-                marginRight: 4,
-                width: width * .434666667,
-                height: height > 900 ?  height * .0492610837 : height * .06,
-                borderWidth: 2,
-                borderColor: following ? GlobalStyles.colorSet.neutral5 : GlobalStyles.colorSet.primary4, 
-              }
-            ]}
-          >
-            <Text
-              style={{
-                color: 'white',
-                textAlign: 'center',
-                fontFamily: GlobalStyles.fontSet.fontbold,
-                fontSize: 15,
-              }}
-            >
-              {following ? 'Following' : 'Follow'}
-            </Text>
-            {following ?
-              <View
+              <Text
                 style={{
-                  marginLeft: 8,
-                  top: 0.5,
+                  color: 'white',
+                  textAlign: 'center',
+                  fontSize: 15,
                 }}
               >
-                <ArrowDown />
-              </View>
-            : 
-              <></>
-            }
-          </Pressable>
-          <Pressable
-            style={[
-              profilestyles.buttons, 
-              {
-                backgroundColor: GlobalStyles.colorSet.neutral11,
-                justifyContent: 'center',
-                marginLeft: 4,
-                width: width * .434666667,
-                height: height > 900 ?  height * .0492610837 : height * .06,
+                {following ? 'Following' : 'Follow'}
+              </Text>
+              {following ?
+                <View
+                  style={{
+                    marginLeft: 8,
+                    top: 0.5,
+                  }}
+                >
+                  <ArrowDown />
+                </View>
+              : 
+                <></>
               }
-            ]}
-          >
-            <Text
-              style={{
-                color: 'white',
-                textAlign: 'center',
-                fontFamily: GlobalStyles.fontSet.fontbold,
-                fontSize: 15,
-              }}
-            >
-              Book
-            </Text>
-          </Pressable>
+            </Pressable>
+          </View>
         </View>
-      </View>
-      <View
-        style={{
-          marginTop: height > 900 ? height * .48488121 : height * .62,
-          alignItems: 'center',
-          marginBottom: 19,
-        }}
-      >
-        <Sepline width={width} height={1} preserveAspectRatio="none" />
-      </View>
+        <View
+          style={{
+            marginTop: height > 900 ? height * .48488121 : height * .62,
+            alignItems: 'center',
+            marginBottom: 19,
+          }}
+        >
+          <Sepline width={width} height={1} preserveAspectRatio="none" />
+        </View>
+      </ScrollView>
       <BottomSheet
         ref={bottomSheetRef}
         index={0}
@@ -363,6 +286,8 @@ export default function ProfileMain({navigation}) {
         })}
         handleIndicatorStyle={{backgroundColor: 'white', width: width * .133333333,}}
         backgroundStyle={{backgroundColor: GlobalStyles.colorSet.neutral11}}
+        // put at bottom of screen
+        style={{ marginTop: 0, zIndex: 999, }}
       >
         <View style={{flex: 1,alignItems: 'flex-start', marginLeft: 27,}}>
           <Pressable style={profilestyles.bottomsheetpressables} onPress={() => [console.log('Settings pressed'), navigation.navigate('SettingsStack'), 
@@ -384,7 +309,7 @@ export default function ProfileMain({navigation}) {
           </Pressable>
         </View>
       </BottomSheet>
-    </ScrollView>
+    </View>
   );
 }
 
@@ -416,7 +341,6 @@ const profilestyles = StyleSheet.create({
 
   bottomsheetpressablestext: {
     color: 'white', 
-    fontFamily: GlobalStyles.fontSet.fontsemibold, 
     fontSize: 16, 
     marginLeft: 13,
   },
@@ -483,18 +407,11 @@ const profilestyles = StyleSheet.create({
     buttons: {
       borderRadius: 15,
       color: '#FFFFFF',
-      fontFamily: "Gilroy",
     },
   
     followbutton: {
       backgroundColor: GlobalStyles.colorSet.primary4,
       left: '21px',
       borderColor: GlobalStyles.colorSet.primary4,
-    },
-  
-    bookbutton: {
-      background: GlobalStyles.colorSet.secondary7,
-      borderRadius: 15,
-      borderColor: GlobalStyles.colorSet.secondary7,
     },
 })

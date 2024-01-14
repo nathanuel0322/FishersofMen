@@ -79,7 +79,6 @@ const settingsstyles = StyleSheet.create({
   
   settingspressablestext: {
     color: 'white', 
-    fontFamily: GlobalStyles.fontSet.fontsemibold, 
     fontSize: 16, 
     marginLeft: 8,
   },

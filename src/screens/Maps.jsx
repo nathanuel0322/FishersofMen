@@ -1,10 +1,11 @@
 import React from 'react';
-import {StyleSheet, View, useWindowDimensions,} from 'react-native';
+import {StyleSheet, TouchableOpacity, View, useWindowDimensions,} from 'react-native';
 import SearchBar from '../components/maps/SearchBar.jsx';
 import Filter from '../components/maps/Filter.jsx';
 import ViewMap from '../components/maps/ViewMap.jsx';
+import ProfileIcon from '../assets/icons/profile.svg';
 
-export default function Maps() {
+export default function Maps({ navigation }) {
   const { height, width } = useWindowDimensions();
   return (
     <View style={styles.container}>
@@ -16,17 +17,25 @@ export default function Maps() {
           flexDirection: 'row',
           marginHorizontal: 18,
           paddingHorizontal: -5,
+          gap: 8,
+          alignItems: 'center',
+          justifyContent: 'space-between',
         }}
       >
-        <View
-          style={{
-            flex: 5,
-            marginHorizontal: 5,
-          }}
-        >
+        <TouchableOpacity style={{
+          flex: 1,
+          borderRadius: 18, 
+          backgroundColor: GlobalStyles.colorSet.neutral11,
+          alignItems: 'center',
+          justifyContent: 'center',
+          height: '100%',
+        }} onPress={() => navigation.navigate('Profile')}>
+          <ProfileIcon width={20} height={20} marginHorizontal={4} />
+        </TouchableOpacity>
+        <View style={{ flex: 5 }}>
           <SearchBar />
         </View>
-        <View style={{flex: 1, marginHorizontal: 5,}}>
+        <View style={{ flex: 1 }}>
           <Filter />
         </View>
       </View>

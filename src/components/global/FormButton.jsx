@@ -3,7 +3,7 @@ import {Text, TouchableOpacity, StyleSheet, useWindowDimensions} from 'react-nat
 import GlobalStyles from '../../GlobalStyles';
 
 const FormButton = ({buttonTitle, ...rest}) => {
-    const { height, width } = useWindowDimensions();
+  const { height, width } = useWindowDimensions();
 
   return (
     <TouchableOpacity style={[styles.buttonContainer, { height: height / 15 }]} {...rest}>

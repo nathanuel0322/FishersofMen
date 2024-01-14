@@ -4,8 +4,6 @@ import FormInput from '../components/global/FormInput.jsx';
 import FormButton from '../components/global/FormButton.jsx';
 import { AuthContext } from '../components/global/AuthProvider';
 import GlobalStyles from '../GlobalStyles';
-import { sendPasswordResetEmail } from 'firebase/auth';
-import { auth } from '../../firebase';
 
 
 const LoginScreen = ({navigation}) => {
@@ -45,7 +43,7 @@ const LoginScreen = ({navigation}) => {
         onPress={() => login(email, password)}
       />
 
-      <TouchableOpacity style={styles.forgotButton} onPress={
+      {/* <TouchableOpacity style={styles.forgotButton} onPress={
         async() => await sendPasswordResetEmail(auth, email)
         .then(() => {
           if (email.includes('@') && email.includes('.com')) {
@@ -68,7 +66,7 @@ const LoginScreen = ({navigation}) => {
         })
       }>
         <Text style={styles.navButtonText}>Forgot Password?</Text>
-      </TouchableOpacity>
+      </TouchableOpacity> */}
 
       <TouchableOpacity
         style={styles.forgotButton}

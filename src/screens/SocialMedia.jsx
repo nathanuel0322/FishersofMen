@@ -58,7 +58,7 @@ export default function SocialMedia({navigation}) {
                     <ArrowLeftIcon />
                 </BlurView>
             </TouchableOpacity>
-            <Text style={{color: 'white', fontFamily: GlobalStyles.fontSet.fontsemibold, fontSize: 20, 
+            <Text style={{color: 'white', fontSize: 20, 
                 paddingLeft: width * .215, top: 10,}}
             >
                 Settings
@@ -96,7 +96,6 @@ const settingsstyles = StyleSheet.create({
   
   settingspressablestext: {
     color: 'white', 
-    fontFamily: GlobalStyles.fontSet.fontsemibold, 
     fontSize: 18, 
     marginLeft: 9,
   },

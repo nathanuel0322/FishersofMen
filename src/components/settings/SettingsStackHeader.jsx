@@ -14,7 +14,7 @@ export default function SettingsStackHeader({ navigation, currentPage, hideLeftB
                 <ArrowLeftIcon />
             </BlurView>
         </Pressable>
-        <Text style={{color: 'white', fontFamily: GlobalStyles.fontSet.fontsemibold, fontSize: 20, top: 10,}}>
+        <Text style={{color: 'white', fontSize: 20, top: 10,}}>
             {currentPage}
         </Text>
         <TouchableOpacity style={[sshstyles.pressable, {opacity: hideRightButton && 0, backgroundColor: GlobalStyles.colorSet.neutral12}]}
@@ -23,7 +23,7 @@ export default function SettingsStackHeader({ navigation, currentPage, hideLeftB
             }}
         >
             <BlurView intensity={5} 
-                style={{backgroundColor: isCalendar ? 'transparent' : GlobalStyles.colorSet.cyan6, borderRadius: 46, 
+                style={{backgroundColor: GlobalStyles.colorSet.cyan6, borderRadius: 46, 
                     width: '13.3333333%', height: '13.3333333%', 
                     alignItems: 'center',justifyContent: 'center',
                 }}

@@ -25,8 +25,8 @@ export default function BlockedAccounts({navigation}) {
                 <View key={key} style={[blockedstyles.blockedviews, {paddingTop: 17, paddingBottom: 24,}]} onPress={() => [console.log('Wallet pressed')]}>
                     {item[0]}
                     <View style={{marginLeft: 14,}}>
-                        <Text style={[blockedstyles.blockedviewstext, {fontFamily: GlobalStyles.fontSet.fontsemibold, fontSize: 16, paddingBottom: 8,}]}>{item[1]}</Text>
-                        <Text style={[blockedstyles.blockedviewstext, {fontFamily: GlobalStyles.fontSet.font, fontSize: 14,}]}>{item[2]}</Text>
+                        <Text style={[blockedstyles.blockedviewstext, { fontSize: 16, paddingBottom: 8,}]}>{item[1]}</Text>
+                        <Text style={[blockedstyles.blockedviewstext, { fontSize: 14,}]}>{item[2]}</Text>
                     </View>
                     <TouchableOpacity onPress={() => console.log("Unblocked!")} style={{overflow: 'hidden', 
                         width: width * .242666667, height: height * .0492610837, borderRadius: 15,
@@ -38,7 +38,7 @@ export default function BlockedAccounts({navigation}) {
                                 alignItems: 'center',justifyContent: 'center',
                             }}
                         >
-                            <Text style={{color: 'white', fontFamily: GlobalStyles.fontSet.fontbold, fontSize: 14,}}>Unblock</Text>
+                            <Text style={{color: 'white', fontSize: 14,}}>Unblock</Text>
                         </BlurView>
                     </TouchableOpacity>
                 </View>
@@ -71,7 +71,6 @@ const blockedstyles = StyleSheet.create({
 
   abouttext: {
     color: 'white', 
-    fontFamily: GlobalStyles.fontSet.fontsemibold, 
     fontSize: 18, 
     marginLeft: 9,
   },

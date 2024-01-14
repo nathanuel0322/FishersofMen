@@ -1,7 +1,6 @@
 import {GestureHandlerRootView} from 'react-native-gesture-handler';
 import React, {useContext, useState, useEffect, useCallback} from 'react';
 import {NavigationContainer} from '@react-navigation/native';
-import {onAuthStateChanged } from 'firebase/auth';
 import {AuthContext} from './AuthProvider';
 import Theme from './theme.js';
 import { SafeAreaView, StatusBar, StyleSheet, View} from 'react-native';
@@ -10,7 +9,7 @@ import AuthStack from './AuthStack.js';
 import Tabs from './MainStack.js';
 import * as SplashScreen from 'expo-splash-screen';
 
-import { auth } from '../../../firebase.js';
+import { supabase } from '../../../supabase.js';
 
 // Keep the splash screen visible while we fetch resources
 SplashScreen.preventAutoHideAsync();
@@ -18,37 +17,31 @@ SplashScreen.preventAutoHideAsync();
 export const Routes = () => {
   const { currentUserId, setCurrentUserId } = useContext(AuthContext);
   const [appIsReady, setAppIsReady] = useState(false);
-  const {user, setUser} = useContext(AuthContext);
+  const [session, setSession] = useState(null);
+  const [sessionchecked, setSessionChecked] = useState(false);
   
   useEffect(() => {
-    // Update state here
-    if (auth.currentUser != null){
-      setCurrentUserId(auth.currentUser.uid);
+    async function initialCheckSession() {
+      const { data: { session } } = await supabase.auth.getSession();
+      setSession(session)
+      setSessionChecked(true)
     }
-  }, []); // Empty dependency array means this effect runs once on mount
 
-  // const onLayoutRootView = useCallback(async () => {
-  //   console.log("onLayoutRootView");
-  //   if (appIsReady) {
-  //     await SplashScreen.hideAsync();
-  //   }
-  // }, [appIsReady])
+    initialCheckSession();
+    if (process.env.NODE_ENV === "production") {
+      initializeSignal();
+    }
 
-  useEffect(() => {
-    const unsubscribe = onAuthStateChanged(auth, async(user) => {
-      if (user) {
-        console.log("user is: " + user.uid);
-        // await SplashScreen.hideAsync();
-      } else {
-        console.log("user in unsub is null");
-        // await SplashScreen.hideAsync();
-      }
-      await SplashScreen.hideAsync();
-      setUser(user);
-      // setAppIsReady(true);
-    });
-    return unsubscribe;
-  }, []);
+    const { data: { subscription } } = supabase.auth.onAuthStateChange((_event, session) => {
+      setSession(session)
+      setSessionChecked(true)
+    })
+    
+    // Set app as ready after initial setup
+    setAppIsReady(true);
+
+    return () => subscription.unsubscribe()
+  }, [])
 
   // useEffect(() => {
   //   async function hidescreen() {
@@ -57,14 +50,24 @@ export const Routes = () => {
   //   hidescreen();
   // }, [user])
 
+  
+  const onLayoutRootView = useCallback(async () => {
+    if (appIsReady) {
+      // This tells the splash screen to hide immediately! If we call this after
+      // `setAppIsReady`, then we may see a blank screen while the app is
+      // loading its initial state and rendering its first pixels. So instead,
+      // we hide the splash screen once we know the root view has already
+      // performed layout.
+      await SplashScreen.hideAsync();
+    }
+  }, [appIsReady]);
+
   return (
     <NavigationContainer theme={Theme}>
-      <GestureHandlerRootView style={{flex: 1}}
-      // onLayout={onLayoutRootView}
-      >
+      <GestureHandlerRootView style={{flex: 1}} onLayout={onLayoutRootView}>
         <View style={styles.safearea}>
           <StatusBar barStyle="light-content" />
-          {user ?
+          {session ?
             <Tabs />
           : 
             <AuthStack />

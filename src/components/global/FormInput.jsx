@@ -1,19 +1,21 @@
 import React, { useContext } from 'react';
-import {View, TextInput, StyleSheet} from 'react-native';
+import {View, TextInput, StyleSheet, useWindowDimensions} from 'react-native';
 import GlobalStyles from '../../GlobalStyles';
 import { AuthContext } from './AuthProvider';
+import { groupstyles } from '../../groupstyles.js'
 
 const FormInput = ({labelValue, placeholderText, iconType, ...rest}) => {
+  const { width, height } = useWindowDimensions();
     const { loading } = useContext(AuthContext);
     return (
-        <View style={[styles.inputView, { width: loading ? Globals.globalDimensions.width * .7 : 300 }]}>
+        <View style={[styles.inputView, { width: loading ? width * .7 : 300 }]}>
         <TextInput
-            value={labelValue}
-            style={[styles.TextInput, { width: loading ? Globals.globalDimensions.width * .7 : 300 }]}
-            numberOfLines={1}
-            placeholder={placeholderText}
-            placeholderTextColor="#666"
-            {...rest}
+          value={labelValue}
+          style={[groupstyles.TextInput, { width: loading ? width * .7 : 300 }]}
+          numberOfLines={1}
+          placeholder={placeholderText}
+          placeholderTextColor="#666"
+          {...rest}
         />
         </View>
     );
@@ -29,12 +31,5 @@ const styles = StyleSheet.create({
     marginBottom: 20,
     alignItems: "center",
     justifyContent: 'center',
-  },
-
-  TextInput: {
-    height: 100,
-    flex: 1,
-    padding: 10,
-    textAlign: 'center',
   },
 });

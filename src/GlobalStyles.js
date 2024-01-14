@@ -16,14 +16,7 @@ const _colorSet = {
     blue6: '#177DDC',
   };
   
-  const _fontSet = {
-    font: "Gilroy",
-    fontbold: "Gilroy-Bold",
-    fontsemibold: "Gilroy-SemiBold",
-  };
-  
   export default GlobalStyles = {
     colorSet: _colorSet,
-    fontSet: _fontSet,
   };
   

@@ -13,6 +13,7 @@ export default function SearchBar() {
                 height: 'auto',
                 backgroundColor: GlobalStyles.colorSet.neutral11,
                 borderRadius: 18,
+                paddingLeft: 18,
             }}
             onPress={() => console.log('Pressed!')}
         >
@@ -21,8 +22,6 @@ export default function SearchBar() {
                     flex: 1,
                     flexDirection: "row",
                     alignItems: 'center',
-                    marginLeft: 18,
-                    paddingHorizontal: -4,
                 }}
             >
                 <SearchIcon width={20} height={20} marginHorizontal={4}/>

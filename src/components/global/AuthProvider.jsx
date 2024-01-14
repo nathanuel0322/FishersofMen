@@ -1,8 +1,7 @@
 import React, {createContext, useEffect, useState} from 'react';
-import { signInWithEmailAndPassword, createUserWithEmailAndPassword, signOut } from 'firebase/auth';
 import * as Location from 'expo-location';
 import { Alert, useWindowDimensions } from 'react-native';
-import { auth } from '../../../firebase';
+import { supabase } from '../../../supabase';
 
 export const AuthContext = createContext();
 
@@ -12,7 +11,7 @@ export const AuthProvider = ({children}) => {
   const [loading, setLoading] = useState(false);
   const [location, setLocation] = useState(null);
   const [errorMsg, setErrorMsg] = useState(null);
-  const { height, width } = useWindowDimensions();
+  const { width } = useWindowDimensions();
   
   useEffect(() => {(async () => {
     let { status } = await Location.requestForegroundPermissionsAsync();
@@ -81,68 +80,45 @@ export const AuthProvider = ({children}) => {
         _getLocationAsync,
         showNavBar,
         login: async (email, password) => {
-          await signInWithEmailAndPassword(auth, email, password)
-          .then(() => {
+          const res = await supabase.auth.signInWithPassword({ email, password })
+          if (res.error) {
+            console.error(res.error)
+            Alert.alert(`${res.error.message}`)
+          } else {
+            console.log('Signed in!')
             Alert.alert('Signed in!', '', [
               { text: 'OK', onPress: () => console.log('User account signed in!')},
             ]);
-          })
-          .catch(error => {
-            if (error.code === 'auth/invalid-email') {
-              Alert.alert('That email address is invalid!', '', [
-                { text: 'OK', onPress: () => console.log('That email address is invalid!')},
-              ]);
-            }
-            if (error.code === 'auth/user-not-found') {
-              Alert.alert('There is no user account linked to this email!', '', [
-                { text: 'OK', onPress: () => console.log('There is no user account linked to this email!')},
-              ]);
-            }
-            if (error.code === 'auth/wrong-password') {
-              Alert.alert('Incorrect password! Please try again.', '', [
-                { text: 'OK', onPress: () => console.log('Incorrect password! Please try again.')},
-              ]);
-            }
-            if (error.code === 'auth/user-disabled') {
-              Alert.alert('This user is currently disabled.', '', [
-                { text: 'OK', onPress: () => console.log('This user is currently disabled.')},
-              ]);
-            }
-            console.error(error);
-          });
+          }
         },
         register: async (email, password) => {
-          await createUserWithEmailAndPassword(auth, email, password)
-            .then(() => {
-              console.log('Account created & signed in!')
-              Alert.alert('Signed in!', '', [
-                { text: 'OK', onPress: () => console.log('User account created & signed in!')},
-              ]);
-            })
-            .catch(error => {
-              if (error.code === 'auth/email-already-in-use') {
-                Alert.alert('That email address is already in use!', '', [
-                  { text: 'OK', onPress: () => console.log('Email address is already in use')},
-                ]);
-              }
-              if (error.code === 'auth/invalid-email') {
-                console.log('This email is invalid');
-              }
-              if (error.code === 'auth/operation-not-allowed') {
-                console.error(error);
-              }
-              if (error.code === 'auth/weak-password') {
-                console.log('Please create a stronger password.');
-              }
-              console.error(error);
-            });
+          const res = await supabase.auth.signUp({ email, password,
+            options: { data: { email } },
+          })
+          if (res.error) {
+            console.error(res.error)
+            Alert.alert(`${res.error.message}`)
+          } else {
+            console.log('Signed up!')
+            Alert.alert('Signed up!', '', [
+              { text: 'OK', onPress: () => console.log('User account signed up!')},
+            ]);
+          }
         },
         logout: async () => {
-          await signOut(auth)
-            .then(() => console.log('Signed out!'))
-            .catch(error => {
-              console.error(error);
-            });
+          await supabase.auth.signOut()
+            .then(async (val) => {
+              if (val.error) {
+                console.error(val.error)
+                Alert.alert(`${val.error.message}`)
+              } else {
+                setCurrentUserId(null);
+                console.log('Signed out!')
+                Alert.alert('Signed out!', '', [
+                  { text: 'OK', onPress: () => console.log('User account signed out!')},
+                ]);
+              }
+            })
         },
       }}
     >
