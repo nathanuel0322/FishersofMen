@@ -1,15 +1,15 @@
 import {GestureHandlerRootView} from 'react-native-gesture-handler';
 import React, {useContext, useState, useEffect, useCallback} from 'react';
 import {NavigationContainer} from '@react-navigation/native';
-import {AuthContext} from './AuthProvider';
 import Theme from './theme.js';
-import { SafeAreaView, StatusBar, StyleSheet, View} from 'react-native';
+import { ActivityIndicator, SafeAreaView, StatusBar, StyleSheet, View} from 'react-native';
 
 import AuthStack from './AuthStack.js';
 import Tabs from './MainStack.js';
 import * as SplashScreen from 'expo-splash-screen';
 
 import { supabase } from '../../../supabase.js';
+import { AuthContext } from './AuthProvider.jsx';
 
 // Keep the splash screen visible while we fetch resources
 SplashScreen.preventAutoHideAsync();
@@ -19,12 +19,14 @@ export const Routes = () => {
   const [appIsReady, setAppIsReady] = useState(false);
   const [session, setSession] = useState(null);
   const [sessionchecked, setSessionChecked] = useState(false);
+  const [loading, setLoading] = useState(true);
   
   useEffect(() => {
     async function initialCheckSession() {
       const { data: { session } } = await supabase.auth.getSession();
       setSession(session)
       setSessionChecked(true)
+      setLoading(false) // Set loading to false after the session status has been determined
     }
 
     initialCheckSession();
@@ -61,6 +63,10 @@ export const Routes = () => {
       await SplashScreen.hideAsync();
     }
   }, [appIsReady]);
+
+  if (loading) {
+    return <ActivityIndicator size="large" />
+  }
 
   return (
     <NavigationContainer theme={Theme}>

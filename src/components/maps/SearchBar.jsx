@@ -1,40 +1,42 @@
 import React from "react";
-import { View, Pressable, Image, Text } from "react-native";
+import { View, TextInput } from "react-native";
 import GlobalStyles from "../../GlobalStyles";
 
 import SearchIcon from "../../assets/icons/searchicon.svg";
 
 export default function SearchBar() {
     return(
-        <Pressable
+        <View
             style={{
                 flex: 1,
-                width: 'auto',
-                height: 'auto',
+                flexDirection: "row",
+                alignItems: 'center',
                 backgroundColor: GlobalStyles.colorSet.neutral11,
                 borderRadius: 18,
-                paddingLeft: 18,
             }}
-            onPress={() => console.log('Pressed!')}
         >
-            <View
+            <TextInput
                 style={{
-                    flex: 1,
-                    flexDirection: "row",
-                    alignItems: 'center',
+                    fontSize: 16,
+                    color: GlobalStyles.colorSet.neutral5,
+                    paddingLeft: '20%', // Add padding to avoid text overlap with the icon
+                    paddingRight: '5%',
+                    width: '100%',
+                    height: '100%',
                 }}
-            >
-                <SearchIcon width={20} height={20} marginHorizontal={4}/>
-                <Text
-                    style={{
-                        fontSize: 16,
-                        color: GlobalStyles.colorSet.neutral5,
-                        marginHorizontal: 4,
-                    }}
-                >
-                    Search
-                </Text>
-            </View>
-        </Pressable>
+                placeholder="Search"
+                placeholderTextColor={GlobalStyles.colorSet.neutral5}
+            />
+            <SearchIcon 
+                width={20} 
+                height={20} 
+                style={{ 
+                    position: 'absolute', 
+                    left: "7.5%", 
+                    top: '50%', 
+                    transform: [{ translateY: -10 }] // Adjust this value as needed
+                }} 
+            />
+        </View>
     )
 }
