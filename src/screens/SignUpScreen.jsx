@@ -6,9 +6,10 @@ import { AuthContext } from '../components/global/AuthProvider';
 import GlobalStyles from '../GlobalStyles';
 
 const SignupScreen = ({navigation}) => {
-  const [email, setEmail] = useState();
-  const [password, setPassword] = useState();
-  const [confirmPassword, setConfirmPassword] = useState();
+  const [email, setEmail] = useState('');
+  const [username, setUsername] = useState('');
+  const [password, setPassword] = useState('');
+  const [confirmPassword, setConfirmPassword] = useState('');
   const { height } = useWindowDimensions();
 
   const { register } = useContext(AuthContext);
@@ -73,7 +74,14 @@ const SignupScreen = ({navigation}) => {
         autoCapitalize="none"
         autoCorrect={false}
       />
-
+      <FormInput
+        labelValue={username}
+        onChangeText={(userName) => setUsername(userName)}
+        placeholderText="Username"
+        iconType="user"
+        autoCapitalize="none"
+        autoCorrect={false}
+      />
       <FormInput
         labelValue={password}
         onChangeText={(userPassword) => setPassword(userPassword)}
@@ -100,7 +108,14 @@ const SignupScreen = ({navigation}) => {
 
       <FormButton
         buttonTitle="Sign Up"
-        onPress={() => password === confirmPassword ? register(email, password) : Alert.alert("Passwords don't match!")}
+        onPress={async() => (email !== '' && username !== '' && password !== '' && confirmPassword !== '') ?
+          (password === confirmPassword ?
+            await register(email, username, password)
+          :
+            Alert.alert("Passwords don't match!")
+          ) :
+            Alert.alert("Please fill in all fields!")
+        }
       />
 
       <TouchableOpacity

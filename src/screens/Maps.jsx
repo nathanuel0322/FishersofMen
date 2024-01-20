@@ -46,7 +46,7 @@ export default function Maps({ navigation }) {
           zIndex: -1,
         }}
       >
-        <ViewMap />
+        <ViewMap navigation={navigation} />
       </View>
     </View>
   );

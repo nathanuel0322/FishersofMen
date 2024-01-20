@@ -10,6 +10,7 @@ import GlobalStyles from '../../GlobalStyles.js';
 import MapsIcon from '../../assets/icons/maps.svg';
 import MapsIconChosen from '../../assets/icons/maps-chosen.svg';
 import ProfileIcon from '../../assets/icons/profile.svg';
+import ChurchDetails from '../../screens/ChurchDetails.jsx';
 
 const Stack = createStackNavigator();
 
@@ -73,6 +74,11 @@ export default function Tabs() {
                     </View>
                     ),
                 }}
+            />
+            <Stack.Screen
+                name='ChurchDetails'
+                component={ChurchDetails}
+                options={{headerShown: false}}
             />
         </Stack.Navigator>
     );

@@ -13,7 +13,7 @@ const { width, height } = Dimensions.get("window");
 const CARD_HEIGHT = height / 14;
 const CARD_WIDTH = (height / 3) - 50;
 
-export default function ViewMap() {
+export default function ViewMap({ navigation }) {
   const [start, setStart] = useState(0); // start index for slicing
   const [end, setEnd] = useState(10); // end index for slicing
   const { location, _getLocationAsync } = useContext(AuthContext);
@@ -435,7 +435,9 @@ export default function ViewMap() {
                 backgroundColor={GlobalStyles.colorSet.primary1}
                 color = {"white"}
                 iconStyle={{ marginLeft: 4, marginRight: 4 }}
-                onPress={() => Alert.alert("Pressed: " + marker.name, "This will take you to the church's page.")}
+                onPress={() => {
+                  navigation.navigate('ChurchDetails', { church: marker });
+                }}
               />
             </TouchableOpacity>
           )}

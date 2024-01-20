@@ -91,18 +91,25 @@ export const AuthProvider = ({children}) => {
             ]);
           }
         },
-        register: async (email, password) => {
+        register: async (email, username, password) => {
           const res = await supabase.auth.signUp({ email, password,
-            options: { data: { email } },
+            options: { data: { email, username } }
           })
           if (res.error) {
             console.error(res.error)
             Alert.alert(`${res.error.message}`)
           } else {
-            console.log('Signed up!')
-            Alert.alert('Signed up!', '', [
-              { text: 'OK', onPress: () => console.log('User account signed up!')},
-            ]);
+            // also save to users table in database
+            const { error } = await supabase.from('users').insert({ email, username })
+            if (error) {
+              console.error(error)
+              Alert.alert(`${error.message}`)
+            } else {
+              console.log('Signed up!')
+              Alert.alert('Signed up!', '', [
+                { text: 'OK', onPress: () => console.log('User account signed up!')},
+              ]);
+            }
           }
         },
         logout: async () => {

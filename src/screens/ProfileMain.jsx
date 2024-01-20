@@ -303,9 +303,9 @@ export default function ProfileMain({navigation}) {
             <SwitchIcon />
             <Text style={profilestyles.bottomsheetpressablestext}>Switch Account</Text>
           </Pressable>
-          <Pressable style={profilestyles.bottomsheetpressables}>
+          <Pressable style={profilestyles.bottomsheetpressables} onPress={() => {bottomSheetRef.current.close(), logout()}}>
             <LogoutIcon />
-            <Text style={[profilestyles.bottomsheetpressablestext, {color: GlobalStyles.colorSet.red7,}]}>Logout</Text>
+            <Text style={[profilestyles.bottomsheetpressablestext, {color: GlobalStyles.colorSet.red7,}]}>Log Out</Text>
           </Pressable>
         </View>
       </BottomSheet>
@@ -341,7 +341,8 @@ const profilestyles = StyleSheet.create({
 
   bottomsheetpressablestext: {
     color: 'white', 
-    fontSize: 16, 
+    fontSize: 18,
+    fontWeight: '500', 
     marginLeft: 13,
   },
 
