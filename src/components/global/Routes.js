@@ -3,6 +3,7 @@ import React, {useContext, useState, useEffect, useCallback} from 'react';
 import {NavigationContainer} from '@react-navigation/native';
 import Theme from './theme.js';
 import { ActivityIndicator, SafeAreaView, StatusBar, StyleSheet, View} from 'react-native';
+import * as Location from 'expo-location';
 
 import AuthStack from './AuthStack.js';
 import Tabs from './MainStack.js';
@@ -15,7 +16,7 @@ import { AuthContext } from './AuthProvider.jsx';
 SplashScreen.preventAutoHideAsync();
 
 export const Routes = () => {
-  const { currentUserId, setCurrentUserId } = useContext(AuthContext);
+  const { currentUserId, setCurrentUserId, location, setLocation } = useContext(AuthContext);
   const [appIsReady, setAppIsReady] = useState(false);
   const [session, setSession] = useState(null);
   const [sessionchecked, setSessionChecked] = useState(false);
@@ -26,6 +27,14 @@ export const Routes = () => {
       const { data: { session } } = await supabase.auth.getSession();
       setSession(session)
       setSessionChecked(true)
+      let { status } = await Location.requestForegroundPermissionsAsync();
+      if (status !== 'granted') {
+        console.log('Permission to access location was denied');
+      }
+  
+      let location = await Location.getCurrentPositionAsync({});
+      setLocation(location);
+
       setLoading(false) // Set loading to false after the session status has been determined
     }
 

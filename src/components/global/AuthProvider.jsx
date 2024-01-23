@@ -10,21 +10,7 @@ export const AuthProvider = ({children}) => {
   const [currentUserId, setCurrentUserId] = useState(null);
   const [loading, setLoading] = useState(false);
   const [location, setLocation] = useState(null);
-  const [errorMsg, setErrorMsg] = useState(null);
   const { width } = useWindowDimensions();
-  
-  useEffect(() => {(async () => {
-    let { status } = await Location.requestForegroundPermissionsAsync();
-    if (status !== 'granted') {
-      setErrorMsg('Permission to access location was denied');
-      return;
-    }
-
-    let location = await Location.getCurrentPositionAsync({});
-    setLocation(location);
-  })();
-  }, []);
-
   
   async function _getLocationAsync (isknown) {
     let { status } = await Location.requestForegroundPermissionsAsync();

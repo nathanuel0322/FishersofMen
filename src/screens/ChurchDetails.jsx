@@ -1,7 +1,8 @@
 import { Image, Linking, Platform, StyleSheet, Text, TouchableOpacity, View } from "react-native";
-import { MaterialIcons } from '@expo/vector-icons';
+import { MaterialIcons, Ionicons } from '@expo/vector-icons';
+import GlobalStyles from "../GlobalStyles";
 
-export default function ChurchDetails({ route }) {
+export default function ChurchDetails({ navigation, route }) {
     const { church } = route.params;
     console.log("church:", church);
     const openMaps = () => {
@@ -24,6 +25,13 @@ export default function ChurchDetails({ route }) {
 
     return (
         <View style={styles.container}>
+            <TouchableOpacity onPress={() => navigation.goBack()}
+                style={{ position: 'absolute', top: '7.5%', left: '10%', padding: 16, borderRadius: 16,
+                    backgroundColor: GlobalStyles.colorSet.neutral11,
+                }}
+            >
+                <Ionicons name="chevron-back" size={24} color="white" />
+            </TouchableOpacity>
             <Image style={styles.image} source={{ uri: church.photos?.[0]?.photo_reference ?
                 `https://maps.googleapis.com/maps/api/place/photo?maxwidth=400&photoreference=${church.photos?.[0]?.photo_reference}&key=${process.env.EXPO_PUBLIC_API_GOOGLE_API_KEY}`
             :
