@@ -15,11 +15,10 @@ import UploadIcon from '../assets/icons/uploadicon.svg';
 import SettingsIcon from '../assets/icons/settingsicon.svg';
 import SwitchIcon from '../assets/icons/switchicon.svg';
 import LogoutIcon from '../assets/icons/logouticon.svg';
-import GlobalFunctions from '../GlobalFunctions.js';
+import { hideNavBar, uploadFileToBackblaze } from '../GlobalFunctions.js';
 
-export default function ProfileMain({navigation}) {
-  const { logout, currentUserId, showNavBar } = useContext(AuthContext);
-  const [following, setFollowing] = useState(false);
+export default function ProfileMain({ navigation }) {
+  const { logout, currentUserId, showNavBar, user } = useContext(AuthContext);
   const [uploading, setUploading] = useState(null);
   const [image, setImage] = useState(null); 
   const { height, width } = useWindowDimensions();
@@ -28,7 +27,7 @@ export default function ProfileMain({navigation}) {
   const snapPoints = useMemo(() => [0.1, '25%'], []);
 
   const pickImage = async (folder) => {
-    let pickerResult = await ImagePicker.launchImageLibraryAsync({quality: 0});
+    let pickerResult = await ImagePicker.launchImageLibraryAsync({ quality: 0.5 });
     console.log({ pickerResult });
     handleImagePicked(pickerResult, folder);
   }
@@ -43,10 +42,10 @@ export default function ProfileMain({navigation}) {
         const manipResult = await manipulateAsync(
           pickerResult.uri, 
           [{crop: {width: width, height: height / 5, originX: 0, originY: height / 2}}], 
-          {compress: 0}
+          {compress: 0.5}
         );
         console.log(manipResult);
-        const uploadUrl = await uploadImageAsync(manipResult.uri, folder);
+        const uploadUrl = await uploadFileToBackblaze(manipResult.uri, folder);
         setImage(uploadUrl);
       }
     } catch (e) {
@@ -72,21 +71,17 @@ export default function ProfileMain({navigation}) {
           <View style={{overflow: 'hidden',height: 45,top: 40,borderRadius: 15,zIndex: 999,left: 15,}}>
             <BlurView intensity={13}> 
               <View 
-                  style={{
-                    fontSize: 14,
-                    backgroundColor: 'rgba(255, 255, 255, 0.1)',
-                    borderRadius: 15,
-                    padding: 11,
-                    height: 45,
-                    zIndex: 999,
-                  }}
-                >
-                  <Text style={{
-                    color: 'white', top: 3,
-                  }}>
-                    Rezanmdesign
-                  </Text> 
-                </View>
+                style={{
+                  fontSize: 14,
+                  backgroundColor: 'rgba(255, 255, 255, 0.1)',
+                  borderRadius: 15,
+                  padding: 11,
+                  height: 45,
+                  zIndex: 999,
+                }}
+              >
+                <Text style={{ color: 'white', top: 3, }}>{user.username}</Text> 
+              </View>
             </BlurView>
           </View>
 
@@ -95,7 +90,7 @@ export default function ProfileMain({navigation}) {
               <TouchableOpacity style={{backgroundColor: 'rgba(255, 255, 255, 0.1)', padding: 13,}}
                 onPress={() => 
                   {
-                    GlobalFunctions.hideNavBar(navigation);
+                    hideNavBar(navigation);
                     bottomSheetRef.current.expand();
                   }
                 }
@@ -108,18 +103,7 @@ export default function ProfileMain({navigation}) {
             style={{position: 'absolute', top: 0, height: 165, width: '100%', zIndex: 1, backgroundColor: GlobalStyles.colorSet.neutral11, left: 0, }}
             onPress={() => {pickImage('headers'), console.log('Image pressed')}}
           >
-            {
-            // istrue ?
-            //   <Image
-            //     style={[profilestyles.bckgrndimg,
-            //       {
-            //         height: 165,
-            //       }
-            //     ]}
-            //     source={{ uri: image }}
-            //   />
-            // :
-              uploading ?
+            {uploading ?
                 <ActivityIndicator color="#fff" animating size="large" />
               :
                 image ?
@@ -133,7 +117,7 @@ export default function ProfileMain({navigation}) {
                   />
                 :
                   <View style={{flex: 1, flexDirection: 'row', justifyContent: 'center', alignItems: 'center', width: '100%', 
-                          backgroundColor: GlobalStyles.colorSet.neutral11}}
+                    backgroundColor: GlobalStyles.colorSet.neutral11}}
                   >
                     <View style={{flexDirection: 'row', alignItems: 'center', justifyContent: 'center', top: 15,}}>
                       <UploadIcon />
@@ -158,12 +142,9 @@ export default function ProfileMain({navigation}) {
                 fontSize: 20,
                 paddingBottom: 4, 
               }}>
-                89.4k
+                {(user.followers !== null && user.followers?.length !== 0) ? user.followers?.length : 0}
               </Text>
-              <Text style={{
-                color: GlobalStyles.colorSet.secondary6,
-                fontSize: 13,
-              }}>
+              <Text style={{ color: GlobalStyles.colorSet.secondary6, fontSize: 13,}}>
                 Followers
               </Text>
             </View>
@@ -183,7 +164,7 @@ export default function ProfileMain({navigation}) {
                   paddingBottom: 4, 
                 }}
               >
-                100
+                {(user.following !== null && user.following?.length !== 0) ? user.following?.length : 0}
               </Text>
               <Text 
                 style={[
@@ -197,33 +178,32 @@ export default function ProfileMain({navigation}) {
               </Text>
             </View>
           </View>
-
           <View 
             style={{marginTop: height < 900 ? height * .06 : 
               height * .0172786177,}}
           >
             <Text style={{  color: 'white',   fontSize: 20 }}>
-              Reza Nezhadmusavi
-              <Text style={{color: GlobalStyles.colorSet.secondary6, fontSize: 15,}}
-              > | Product Designer</Text>
+              {user.name}
             </Text>
           </View>
-          <View 
-            style={[
-              profilestyles.profilebio, 
-              {
-                width: '74%',
-                justifyContent: 'center',
-                alignContent: 'center',
-                marginTop: 12,
-              }
-            ]}
-          >
-            <Text style={{color: 'white', textAlign: 'center', fontSize: 15,}}>
-              Lorem ipsum dolor sit amet, consectetur adipiscing elit. Aliquam donec sem tristique a.
-            </Text>
-          </View>
-          <View style={[profilestyles.profilebuttons, {flex: 1, justifyContent: 'center',}]}>
+          {user.bio &&
+            <View 
+              style={[
+                profilestyles.profilebio, 
+                {
+                  width: '74%',
+                  justifyContent: 'center',
+                  alignContent: 'center',
+                  marginTop: 12,
+                }
+              ]}
+            >
+              <Text style={{color: 'white', textAlign: 'center', fontSize: 15,}}>
+                {user.bio}
+              </Text>
+            </View>
+          }
+          {/* <View style={[profilestyles.profilebuttons, {flex: 1, justifyContent: 'center',}]}>
             <Pressable
               onPress={() => [setFollowing(!following), console.log('following is ' + !following)]}
               style={[
@@ -263,16 +243,16 @@ export default function ProfileMain({navigation}) {
                 <></>
               }
             </Pressable>
-          </View>
+          </View> */}
         </View>
         <View
           style={{
-            marginTop: height > 900 ? height * .48488121 : height * .62,
+            marginTop: '2.5%',
             alignItems: 'center',
-            marginBottom: 19,
+            // marginBottom: '10'
           }}
         >
-          <Sepline width={width} height={1} preserveAspectRatio="none" />
+          <Sepline width="100%" height={1} preserveAspectRatio="none" />
         </View>
       </ScrollView>
       <BottomSheet
@@ -369,7 +349,6 @@ const profilestyles = StyleSheet.create({
   
     firstsection: {
       flex: 1, 
-      position: 'absolute',
       flexDirection: 'column',
       alignItems: 'center',
       width: '100%',

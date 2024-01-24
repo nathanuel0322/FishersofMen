@@ -16,17 +16,26 @@ import { AuthContext } from './AuthProvider.jsx';
 SplashScreen.preventAutoHideAsync();
 
 export const Routes = () => {
-  const { currentUserId, setCurrentUserId, location, setLocation } = useContext(AuthContext);
+  const { currentUserId, setCurrentUserId, setLocation, setUser } = useContext(AuthContext);
   const [appIsReady, setAppIsReady] = useState(false);
   const [session, setSession] = useState(null);
-  const [sessionchecked, setSessionChecked] = useState(false);
   const [loading, setLoading] = useState(true);
   
   useEffect(() => {
     async function initialCheckSession() {
       const { data: { session } } = await supabase.auth.getSession();
       setSession(session)
-      setSessionChecked(true)
+      const { data: { user } } = await supabase.auth.getUser();
+      console.log("user: ", user)
+      // get username of user from "users" table
+      const { data: userdata, error: usererror } = await supabase.from("users").select("*").eq("email", user.email);
+      if (usererror) {
+        console.log("usererror: ", usererror)
+      }
+      console.log("userdata: ", userdata)
+      console.log("\nuser set to: ", Object.assign(user, userdata[0]))
+      setUser(Object.assign(user, userdata[0]))
+      // setUser(
       let { status } = await Location.requestForegroundPermissionsAsync();
       if (status !== 'granted') {
         console.log('Permission to access location was denied');
@@ -39,13 +48,11 @@ export const Routes = () => {
     }
 
     initialCheckSession();
-    if (process.env.NODE_ENV === "production") {
-      initializeSignal();
-    }
 
-    const { data: { subscription } } = supabase.auth.onAuthStateChange((_event, session) => {
+    const { data: { subscription } } = supabase.auth.onAuthStateChange(async (_event, session) => {
       setSession(session)
-      setSessionChecked(true)
+      const { data: { user } } = await supabase.auth.getUser();
+      setUser(user);
     })
     
     // Set app as ready after initial setup
@@ -53,14 +60,6 @@ export const Routes = () => {
 
     return () => subscription.unsubscribe()
   }, [])
-
-  // useEffect(() => {
-  //   async function hidescreen() {
-  //     console.log("hidescreen")
-  //   }
-  //   hidescreen();
-  // }, [user])
-
   
   const onLayoutRootView = useCallback(async () => {
     if (appIsReady) {

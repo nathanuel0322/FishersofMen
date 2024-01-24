@@ -8,6 +8,8 @@ export const AuthContext = createContext();
 export const AuthProvider = ({children}) => {
   const [user, setUser] = useState(null);
   const [currentUserId, setCurrentUserId] = useState(null);
+  const [username, setUsername] = useState("");
+  const [email, setEmail] = useState("");
   const [loading, setLoading] = useState(false);
   const [location, setLocation] = useState(null);
   const { width } = useWindowDimensions();
@@ -59,6 +61,8 @@ export const AuthProvider = ({children}) => {
         setUser,
         currentUserId,
         setCurrentUserId,
+        username,
+        setUsername,
         loading,
         setLoading,
         location,
