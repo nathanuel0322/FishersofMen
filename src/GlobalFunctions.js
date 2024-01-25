@@ -1,44 +1,40 @@
 import { supabase } from "../supabase";
-import * as Crypto from 'expo-crypto';
-
-const baseUrl = process.env.NODE_ENV === 'development' ? 'http://localhost:3001' : 'https://fishersofmen.onrender.com'
+import { Buffer } from "buffer";
+import Rusha from 'rusha';
 
 export const hideNavBar = (navigation) => navigation.setOptions({ tabBarStyle: { display: "none" } });
 
-export const uploadFileToBackblaze = async (uri, location, replace) => {
+export const uploadFileToBackblaze = async (imgres, location, replace) => {
     try {
-        // console.log("uri:", uri);
-        // convert uri to blob
-        const response = await fetch(uri);
-        const blob = await response.blob();
-
-        // console.log("blob:", blob);
+        console.log("replace:", replace)
+        // Convert the image data from Base64 to binary
+        const binaryImage = Buffer.from(imgres, "base64");
+        
+        // Get the SHA-1 digest of the binary image data
+        const digest = Rusha.createHash().update(binaryImage).digest('hex');
 
         const { data: { user } } = await supabase.auth.getUser();
-        // console.log("data for current user:", data);
-        const { data: userdata, error: usererror } = await supabase.from("users").select("*").eq("email", user.user_metadata.email)
+        console.log("user metadata:", user.user_metadata);
+        const { data: userdata, error: usererror } = await supabase.from("users").select("*").eq("email", user.user_metadata.email).single();
         if (usererror) {
             console.error("Error getting user:", usererror);
             throw new Error("Error getting user");
         }
-        // console.log("userdata for current user:", userdata);
-        const sha1Checksum = await calculateSHA1(blob);
-        console.log("sha1Checksum:", sha1Checksum);
+        // console.log("userdata:", userdata);
 
-        // console.log("makling call to get upload details:", `${baseUrl}/uploaddetails`);
-        const detailsResponse = await fetch(`${baseUrl}/uploaddetails`);
-        console.log("detailsResponse:", detailsResponse);
+        const detailsResponse = await fetch(`https://fishers-of-men.onrender.com/uploaddetails`);
         if (!detailsResponse.ok) {
             console.error('Failed to get upload details:', detailsResponse.status);
             throw new Error('Failed to get upload details');
         }
         
-        const fileName = location + "/" + (location === "profilecover" ? "cover" + userdata.id + ".jpeg" : file.name);
+        const fileName = location + "/" + (location === "headers" ? "header" + userdata.id + ".jpeg" : "profile" + userdata.id + ".jpeg");
+        console.log("fileName:", fileName);
         const details = await detailsResponse.json();
 
         if (replace) {
             // get fileid
-            const listData = await fetch(`${baseUrl}/listfilenames?fileName=${fileName}`)
+            const listData = await fetch(`https://fishers-of-men.onrender.com/listfilenames?fileName=${fileName}`)
             if (!listData.ok) {
                 console.error('Failed to get file id:', listData.status);
                 throw new Error('Failed to get file id');
@@ -50,7 +46,7 @@ export const uploadFileToBackblaze = async (uri, location, replace) => {
     
             // delete file
             console.log("fileName:", fileName, "fileId:", listDataJson.files[0].fileId);
-            const deleteResponse = await fetch(`${baseUrl}/deletefile`, {
+            const deleteResponse = await fetch(`https://fishers-of-men.onrender.com/deletefile`, {
                 method: "POST",
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify({
@@ -64,41 +60,46 @@ export const uploadFileToBackblaze = async (uri, location, replace) => {
             }
         }
 
-        console.log("details:", details);
-
         const uploadResponse = await fetch(details.uploadUrl, {
             method: 'POST',
             headers: {
                 'Authorization': details.uploadAuthorizationToken,
                 'X-Bz-File-Name': fileName,
-                'Content-Type': file.type,
-                'Content-Length': file.size.toString(),
-                'X-Bz-Content-Sha1': sha1Checksum
+                'Content-Type':"image/jpeg",
+                'Content-Length': binaryImage.length.toString(),
+                'X-Bz-Content-Sha1': digest
             },
-            body: file,
+            body: binaryImage
         });
     
         if (uploadResponse.ok) {
             const data = await uploadResponse.json();
-            // console.log("data from response:", data);
-            const filelink = `https://f005.backblazeb2.com/file/fishersofmen/${data.fileName}`
+            console.log("data from response:", data);
+            const filelink = `https://f004.backblazeb2.com/file/fishersofmen/${data.fileName}`
+            
+            // Add cache-busting query parameter
+            const cacheBustedFilelink = `${filelink}?v=${Date.now()}`;
 
-            if (location === "profileimages") {
-            // update user as well as AuthContext
-            await supabase.auth.updateUser({ data: { imgurl: filelink } })
-            const { error } = await supabase.from(metadata.role === 'Administrator' ? "administrators" :
-                metadata.role === 'Instructor' ? 'instructors' :
-                metadata.role === 'Worksite' ? 'worksites' : metadata.role === 'Business' ? 'businesses' :
-                metadata.role === 'Student' && 'students'  
-            ).update({ imgurl: filelink }).match({ email: metadata.email });
-            if (error) {
-                console.error("Error inserting file into database:", error);
-                throw new Error("Error inserting file into database");
-            }
-            return { link: filelink };
+            if (location === "headers") {
+                try {
+                    const { data, error } = await supabase.from("users")
+                        .update({ coverurl: cacheBustedFilelink })
+                        .eq("email", user.user_metadata.email)
+                        .select();
+                    if (error) {
+                        console.error("Error inserting file into database:", error);
+                        throw new Error("Error inserting file into database");
+                    }
+                    return cacheBustedFilelink;
+                } catch (error) {
+                    console.error("Error updating user:", error);
+                    throw new Error("Error updating user");
+                }
             }
         } else {
             console.error('File upload failed:', uploadResponse.status);
+            const body = await uploadResponse.json();
+            console.log("uploadResponse:", body);
             // Handle the error here
             throw new Error('File upload failed');
         }
@@ -107,32 +108,4 @@ export const uploadFileToBackblaze = async (uri, location, replace) => {
         // Return false on error
         return false;
     }
-}
-
-export const calculateSHA1 = async (blob) => {
-    return new Promise(async (resolve, reject) => {
-        // Convert the blob to an ArrayBuffer
-        const arrayBuffer = await new Response(blob).arrayBuffer();
-
-        // Convert the ArrayBuffer to a Uint8Array
-        const data = new Uint8Array(arrayBuffer);
-
-        // Calculate the SHA-1 hash
-        const digest = await Crypto.digestStringAsync(Crypto.CryptoDigestAlgorithm.SHA1,
-            Array.from(data).map((b) => String.fromCharCode(b)).join(''),
-            { encoding: Crypto.CryptoEncoding.HEX }
-        );
-
-        resolve(digest);
-        // Calculate the SHA-1 hash
-        // const crypto = window.crypto.subtle || window.crypto.webkitSubtle;
-        // crypto.digest('SHA-1', data).then((hashBuffer) => {
-        //     const hashArray = Array.from(new Uint8Array(hashBuffer));
-        //     const hashHex = hashArray.map(byte => byte.toString(16).padStart(2, '0')).join('');
-        //     resolve(hashHex);
-        // })
-        // .catch(error => {
-        //     reject(error);
-        // });
-    });
 }

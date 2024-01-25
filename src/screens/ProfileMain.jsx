@@ -7,6 +7,7 @@ import { BlurView } from 'expo-blur';
 import * as ImagePicker from 'expo-image-picker';
 import {manipulateAsync} from 'expo-image-manipulator';
 import BottomSheet from '@gorhom/bottom-sheet';
+import * as FileSystem from 'expo-file-system';
 
 import BlankPFP from '../assets/images/blankpfp.png';
 import ArrowDown from '../assets/icons/arrow-down.svg'; 
@@ -18,18 +19,19 @@ import LogoutIcon from '../assets/icons/logouticon.svg';
 import { hideNavBar, uploadFileToBackblaze } from '../GlobalFunctions.js';
 
 export default function ProfileMain({ navigation }) {
-  const { logout, currentUserId, showNavBar, user } = useContext(AuthContext);
+  const { logout, showNavBar, user } = useContext(AuthContext);
   const [uploading, setUploading] = useState(null);
-  const [image, setImage] = useState(null); 
+  const [image, setImage] = useState(user.coverurl ? user.coverurl : null);
   const { height, width } = useWindowDimensions();
 
   const bottomSheetRef = useRef(BottomSheet);
   const snapPoints = useMemo(() => [0.1, '25%'], []);
 
   const pickImage = async (folder) => {
-    let pickerResult = await ImagePicker.launchImageLibraryAsync({ quality: 0.5 });
-    console.log({ pickerResult });
-    handleImagePicked(pickerResult, folder);
+    let pickerResult = await ImagePicker.launchImageLibraryAsync({ quality: 0.5, base64: true });
+    // console.log("pickerResult: " + pickerResult.assets[0].base64);
+    const file = pickerResult.assets[0];
+    handleImagePicked(file, folder);
   }
 
   const handleImagePicked = async (pickerResult, folder) => {
@@ -41,11 +43,18 @@ export default function ProfileMain({ navigation }) {
         const height = pickerResult.height;
         const manipResult = await manipulateAsync(
           pickerResult.uri, 
-          [{crop: {width: width, height: height / 5, originX: 0, originY: height / 2}}], 
+          // [{crop: {width: width, height: height / 5, originX: 0, originY: height / 2}}], 
+          [{ resize: { width: width } }],
           {compress: 0.5}
         );
-        console.log(manipResult);
-        const uploadUrl = await uploadFileToBackblaze(manipResult.uri, folder);
+
+        // Read the image file from the local file system and convert it to a base64 string
+        const base64String = await FileSystem.readAsStringAsync(manipResult.uri, {
+          encoding: FileSystem.EncodingType.Base64,
+        })
+        // console.log("manipResult: " + manipResult.base64);
+        const uploadUrl = await uploadFileToBackblaze(base64String, folder, user.coverurl);
+        console.log("uploadUrl: " + uploadUrl);
         setImage(uploadUrl);
       }
     } catch (e) {
@@ -100,19 +109,15 @@ export default function ProfileMain({ navigation }) {
             </BlurView>
           </View>
           <Pressable
-            style={{position: 'absolute', top: 0, height: 165, width: '100%', zIndex: 1, backgroundColor: GlobalStyles.colorSet.neutral11, left: 0, }}
+            style={{position: 'absolute', top: 0, height: height * .175, width: '100%', zIndex: 1, backgroundColor: GlobalStyles.colorSet.neutral11, left: 0, }}
             onPress={() => {pickImage('headers'), console.log('Image pressed')}}
           >
             {uploading ?
-                <ActivityIndicator color="#fff" animating size="large" />
+              <ActivityIndicator color="#fff" animating size="large" />
               :
                 image ?
                   <Image
-                    style={[profilestyles.bckgrndimg,
-                      {
-                        height: 165,
-                      }
-                    ]}
+                    style={profilestyles.bckgrndimg}
                     source={{ uri: image }}
                   />
                 :
@@ -344,7 +349,7 @@ const profilestyles = StyleSheet.create({
     top: 0,
     left: 0,
     zIndex: 999,
-    height: 375,
+    height: '100%'
   },
   
     firstsection: {
