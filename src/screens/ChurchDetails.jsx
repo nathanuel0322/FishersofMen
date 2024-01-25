@@ -7,9 +7,9 @@ export default function ChurchDetails({ navigation, route }) {
     console.log("church:", church);
     const openMaps = () => {
         const url = Platform.select({
-            ios: `maps://app?saddr=CURRENT_LOCATION&daddr=${church.geometry.location.lat},${church.geometry.location.lng}&q=${encodeURIComponent(church.name)}&dirflg=d`,
-            // ios: `http://maps.apple.com/?ll=${church.geometry.location.lat},${church.geometry.location.lng}&q=${encodeURIComponent(church.name)}`,
-            android: `geo:${church.geometry.location.lat},${church.geometry.location.lng}`
+            ios: `maps://app?saddr=CURRENT_LOCATION&daddr=${church.lat},${church.lng}&q=${encodeURIComponent(church.name)}&dirflg=d`,
+            // ios: `http://maps.apple.com/?ll=${church.lat},${church.lng}&q=${encodeURIComponent(church.name)}`,
+            android: `geo:${church.lat},${church.lng}`
         });
       
         Linking.canOpenURL(url)
@@ -32,8 +32,8 @@ export default function ChurchDetails({ navigation, route }) {
             >
                 <Ionicons name="chevron-back" size={24} color="white" />
             </TouchableOpacity>
-            <Image style={styles.image} source={{ uri: church.photos?.[0]?.photo_reference ?
-                `https://maps.googleapis.com/maps/api/place/photo?maxwidth=400&photoreference=${church.photos?.[0]?.photo_reference}&key=${process.env.EXPO_PUBLIC_API_GOOGLE_API_KEY}`
+            <Image style={styles.image} source={{ uri: church.photo_reference ?
+                `https://maps.googleapis.com/maps/api/place/photo?maxwidth=400&photoreference=${church.photo_reference}&key=${process.env.EXPO_PUBLIC_API_GOOGLE_API_KEY}`
             :
                 "https://maps.gstatic.com/mapfiles/place_api/icons/v1/png_71/worship_general-71.png"
             }} />

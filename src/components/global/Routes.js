@@ -16,7 +16,7 @@ import { AuthContext } from './AuthProvider.jsx';
 SplashScreen.preventAutoHideAsync();
 
 export const Routes = () => {
-  const { currentUserId, setCurrentUserId, setLocation, setUser } = useContext(AuthContext);
+  const { currentUserId, setCurrentUserId, setLocation, setUser, setChurches } = useContext(AuthContext);
   const [appIsReady, setAppIsReady] = useState(false);
   const [session, setSession] = useState(null);
   const [loading, setLoading] = useState(true);
@@ -43,6 +43,14 @@ export const Routes = () => {
   
       let location = await Location.getCurrentPositionAsync({});
       setLocation(location);
+
+      const { data: churchdata, error: churcherror } = await supabase.from("churches").select("*");
+      if (churcherror) {
+        console.log(error);
+      } else {
+        console.log("churches:", churchdata);
+        setChurches(churchdata);
+      }
 
       setLoading(false) // Set loading to false after the session status has been determined
     }

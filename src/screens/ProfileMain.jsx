@@ -108,9 +108,8 @@ export default function ProfileMain({ navigation }) {
               </TouchableOpacity>
             </BlurView>
           </View>
-          <Pressable
+          <Pressable onPress={() => pickImage('headers')}
             style={{position: 'absolute', top: 0, height: height * .175, width: '100%', zIndex: 1, backgroundColor: GlobalStyles.colorSet.neutral11, left: 0, }}
-            onPress={() => {pickImage('headers'), console.log('Image pressed')}}
           >
             {uploading ?
               <ActivityIndicator color="#fff" animating size="large" />
@@ -130,7 +129,6 @@ export default function ProfileMain({ navigation }) {
                         Upload your header
                       </Text>
                     </View>
-                    
                   </View>
             }
           </Pressable>

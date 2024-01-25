@@ -1,10 +1,9 @@
 import React from "react";
 import { View, TextInput } from "react-native";
 import GlobalStyles from "../../GlobalStyles";
-
 import SearchIcon from "../../assets/icons/searchicon.svg";
 
-export default function SearchBar() {
+export default function SearchBar({ search, setSearch }) {
     return(
         <View
             style={{
@@ -24,6 +23,8 @@ export default function SearchBar() {
                     width: '100%',
                     height: '100%',
                 }}
+                value={search}
+                onChangeText={setSearch}
                 placeholder="Search"
                 placeholderTextColor={GlobalStyles.colorSet.neutral5}
             />

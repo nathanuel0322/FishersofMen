@@ -4,7 +4,6 @@ import MapView, { Marker } from 'react-native-maps';
 import GlobalStyles from "../../GlobalStyles";
 
 import CurrentLocationIcon from "../../assets/icons/currentlocation.svg";
-import churches from "../../../churches.js";
 import { FontAwesome } from '@expo/vector-icons';
 import { AuthContext } from "../global/AuthProvider";
 
@@ -16,7 +15,7 @@ const CARD_WIDTH = (height / 3) - 50;
 export default function ViewMap({ navigation }) {
   const [start, setStart] = useState(0); // start index for slicing
   const [end, setEnd] = useState(10); // end index for slicing
-  const { location, _getLocationAsync } = useContext(AuthContext);
+  const { location, _getLocationAsync, churches } = useContext(AuthContext);
   const { height, width } = useWindowDimensions();
   const indexRef = useRef(0);
   const animation = useRef(new Animated.Value(0));
@@ -256,8 +255,8 @@ export default function ViewMap({ navigation }) {
 
   const onMarkerandCardPress = (marker, index) => {
     mapView.current?.animateToRegion({
-      latitude: marker.geometry.location.lat,
-      longitude: marker.geometry.location.lng,
+      latitude: marker.lat,
+      longitude: marker.lng,
       latitudeDelta: 0.004757,
       longitudeDelta: 0.006866,
     }, 1000)
@@ -271,9 +270,8 @@ export default function ViewMap({ navigation }) {
     const animatedListener = animation.current.addListener(({ value }) => {
       let index = Math.floor(value / CARD_WIDTH + 0.3);
 
-      // Additional logic to handle boundaries
-      if (index >= churches["results"].length) {
-        index = churches["results"].length - 1;
+      if (index >= churches.length) {
+        index = churches.length - 1;
       }
       if (index <= 0) {
         index = 0;
@@ -286,8 +284,8 @@ export default function ViewMap({ navigation }) {
           // Assuming you have access to mapRef for the Animated.MapView
           mapView.current?.animateToRegion(
             {
-              latitude: churches["results"][index].geometry.location.lat,
-              longitude: churches["results"][index].geometry.location.lng,
+              latitude: churches[index].lat,
+              longitude: churches[index].lng,
               latitudeDelta: region.latitudeDelta,
               longitudeDelta: region.longitudeDelta,
             },
@@ -349,10 +347,7 @@ export default function ViewMap({ navigation }) {
           showsCompass={false}
         >
           <Marker
-            coordinate={{
-              latitude: curlat,
-              longitude: curlong,
-            }}
+            coordinate={{ latitude: curlat, longitude: curlong }}
             anchor={{x: 0.5, y: 0.5}}
           >
             <Image
@@ -363,15 +358,15 @@ export default function ViewMap({ navigation }) {
               }}
             />
           </Marker>
-          {churches["results"].map((marker, index) => (
-              <Marker key={index} coordinate={{latitude: marker.geometry.location.lat, longitude: marker.geometry.location.lng}}
+          {churches.map((marker, index) => (
+              <Marker key={index} coordinate={{latitude: marker.lat, longitude: marker.lng}}
                 anchor={{x: 0.5, y: 0.5}} 
                 onPress={() => onMarkerandCardPress(marker, index)}
               >
                 <Animated.View style={styles.markerWrap}>
                   <Animated.Image
                     // if photo reference is undefined, use church icon
-                    source={{uri: marker.photos?.[0]?.photo_reference ? `https://maps.googleapis.com/maps/api/place/photo?maxwidth=400&photoreference=${marker.photos?.[0]?.photo_reference}&key=${process.env.EXPO_PUBLIC_API_GOOGLE_API_KEY}` : "https://maps.gstatic.com/mapfiles/place_api/icons/v1/png_71/worship_general-71.png"}}
+                    source={{uri: marker.photo_reference ? `https://maps.googleapis.com/maps/api/place/photo?maxwidth=400&photoreference=${marker.photo_reference}&key=${process.env.EXPO_PUBLIC_API_GOOGLE_API_KEY}` : "https://maps.gstatic.com/mapfiles/place_api/icons/v1/png_71/worship_general-71.png"}}
                     style={styles.marker}
                     resizeMode="cover"
                   />
@@ -381,10 +376,10 @@ export default function ViewMap({ navigation }) {
         </MapView>
         <Animated.FlatList
           ref={scrollRef}
-          initialNumToRender={churches["results"].length / 5}
+          initialNumToRender={churches.length / 5}
           onEndReached={() => {
             // User has scrolled to the bottom, append data
-            if (end < churches["results"].length) {
+            if (end < churches.length) {
               console.log("End reached, appending data: ", end, end + 10);
               setEnd((prevEnd) => prevEnd + 10);
             }
@@ -400,7 +395,7 @@ export default function ViewMap({ navigation }) {
           onScrollToIndexFailed={(info) => {
             scrollRef.current.scrollToOffset({ offset: info.averageItemLength * info.index, animated: true });
             setTimeout(() => {
-              if (churches["results"].length !== 0 && scrollRef.current !== null) {
+              if (churches.length !== 0 && scrollRef.current !== null) {
                 scrollRef.current.scrollToIndex({ index: info.index, animated: true });
               }
             }, 100);
@@ -411,13 +406,13 @@ export default function ViewMap({ navigation }) {
           snapToInterval={CARD_WIDTH}
           style={styles.scrollView}
           contentContainerStyle={styles.endPadding}
-          data={churches["results"]}
+          data={churches}
           keyExtractor={(item, index) => String(index)}
           renderItem={({ item: marker, index }) => (
             <TouchableOpacity style={styles.card} onPress={() => onMarkerandCardPress(marker, index)}>
               {/* if photo reference is undefined, use icon, which is a square, so also alter styles */}
-              <Image source={{uri: marker.photos?.[0]?.photo_reference ? `https://maps.googleapis.com/maps/api/place/photo?maxwidth=400&photoreference=${marker.photos?.[0]?.photo_reference}&key=${process.env.EXPO_PUBLIC_API_GOOGLE_API_KEY}` : "https://maps.gstatic.com/mapfiles/place_api/icons/v1/png_71/worship_general-71.png"}}
-                style={marker.photos?.[0]?.photo_reference ? styles.cardImage : [styles.cardImage, { borderRadius: 70, width: 40, height: 40, flex: 1, marginLeft: "2%" }]}
+              <Image source={{uri: marker.photo_reference ? `https://maps.googleapis.com/maps/api/place/photo?maxwidth=400&photoreference=${marker.photo_reference}&key=${process.env.EXPO_PUBLIC_API_GOOGLE_API_KEY}` : "https://maps.gstatic.com/mapfiles/place_api/icons/v1/png_71/worship_general-71.png"}}
+                style={marker.photo_reference ? styles.cardImage : [styles.cardImage, { borderRadius: 70, width: 40, height: 40, flex: 1, marginLeft: "2%" }]}
                 resizeMode="cover"
               />
               <View style={styles.textContent}>

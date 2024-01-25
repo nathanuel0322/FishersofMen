@@ -12,6 +12,7 @@ export const AuthProvider = ({children}) => {
   const [email, setEmail] = useState("");
   const [loading, setLoading] = useState(false);
   const [location, setLocation] = useState(null);
+  const [churches, setChurches] = useState([]);
   const { width } = useWindowDimensions();
   
   async function _getLocationAsync (isknown) {
@@ -67,6 +68,8 @@ export const AuthProvider = ({children}) => {
         setLoading,
         location,
         setLocation,
+        churches,
+        setChurches,
         _getLocationAsync,
         showNavBar,
         login: async (email, password) => {
