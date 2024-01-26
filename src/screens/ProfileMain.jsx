@@ -8,21 +8,25 @@ import * as ImagePicker from 'expo-image-picker';
 import {manipulateAsync} from 'expo-image-manipulator';
 import BottomSheet from '@gorhom/bottom-sheet';
 import * as FileSystem from 'expo-file-system';
+import { Ionicons } from '@expo/vector-icons';
 
 import BlankPFP from '../assets/images/blankpfp.png';
 import ArrowDown from '../assets/icons/arrow-down.svg'; 
 import Sepline from '../assets/icons/sepline.svg';
 import UploadIcon from '../assets/icons/uploadicon.svg';
 import SettingsIcon from '../assets/icons/settingsicon.svg';
-import SwitchIcon from '../assets/icons/switchicon.svg';
 import LogoutIcon from '../assets/icons/logouticon.svg';
 import { hideNavBar, uploadFileToBackblaze } from '../GlobalFunctions.js';
 
 export default function ProfileMain({ navigation }) {
   const { logout, showNavBar, user } = useContext(AuthContext);
-  const [uploading, setUploading] = useState(null);
-  const [image, setImage] = useState(user.coverurl ? user.coverurl : null);
+  const [uploadingcover, setUploadingCover] = useState(false);
+  const [uploadingpfp, setUploadingPFP] = useState(false);
+  const [cover, setCover] = useState(user.coverurl ? user.coverurl : null);
+  const [pfp, setPFP] = useState(user.imgurl ? user.imgurl : null);
   const { height, width } = useWindowDimensions();
+
+  console.log("pfp: " + pfp);
 
   const bottomSheetRef = useRef(BottomSheet);
   const snapPoints = useMemo(() => [0.1, '25%'], []);
@@ -36,7 +40,8 @@ export default function ProfileMain({ navigation }) {
 
   const handleImagePicked = async (pickerResult, folder) => {
     try {
-      setUploading(true);
+      if (folder === 'headers') setUploadingCover(true);
+      else setUploadingPFP(true);
 
       if (!pickerResult.canceled) {
         const width = pickerResult.width;
@@ -44,7 +49,7 @@ export default function ProfileMain({ navigation }) {
         const manipResult = await manipulateAsync(
           pickerResult.uri, 
           // [{crop: {width: width, height: height / 5, originX: 0, originY: height / 2}}], 
-          [{ resize: { width: width } }],
+          [{ resize: { width: folder === 'profilepic' ? width * .266666667 : width } }],
           {compress: 0.5}
         );
 
@@ -53,15 +58,17 @@ export default function ProfileMain({ navigation }) {
           encoding: FileSystem.EncodingType.Base64,
         })
         // console.log("manipResult: " + manipResult.base64);
-        const uploadUrl = await uploadFileToBackblaze(base64String, folder, user.coverurl);
+        const uploadUrl = await uploadFileToBackblaze(base64String, folder, folder === 'profilepic' ? user.imgurl : user.coverurl);
         console.log("uploadUrl: " + uploadUrl);
-        setImage(uploadUrl);
+        if (folder === 'headers') setCover(uploadUrl);
+        else setPFP(uploadUrl);
       }
     } catch (e) {
       console.log(e);
       alert("Upload failed, sorry :(");
     } finally {
-      setUploading(false);
+      if (folder === 'headers') setUploadingCover(false);
+      else setUploadingPFP(false);
     }
   }
 
@@ -76,48 +83,28 @@ export default function ProfileMain({ navigation }) {
   return (
     <View style={{flex: 1, backgroundColor: GlobalStyles.colorSet.primary1,}}>
       <ScrollView style={{width: width, flexDirection: 'column', minHeight: height}}>
-        <View style={{top: 0,flex: 1,flexDirection: 'row',position: 'absolute',width: '100%',}}>
-          <View style={{overflow: 'hidden',height: 45,top: 40,borderRadius: 15,zIndex: 999,left: 15,}}>
-            <BlurView intensity={13}> 
-              <View 
-                style={{
-                  fontSize: 14,
-                  backgroundColor: 'rgba(255, 255, 255, 0.1)',
-                  borderRadius: 15,
-                  padding: 11,
-                  height: 45,
-                  zIndex: 999,
-                }}
-              >
-                <Text style={{ color: 'white', top: 3, }}>{user.username}</Text> 
-              </View>
-            </BlurView>
-          </View>
-
-          <View style={{width: 45,overflow: 'hidden',zIndex: 999,borderRadius: 17, left: width * .537383178,top: 40,}}>
-            <BlurView intensity={13}>
-              <TouchableOpacity style={{backgroundColor: 'rgba(255, 255, 255, 0.1)', padding: 13,}}
-                onPress={() => 
-                  {
-                    hideNavBar(navigation);
-                    bottomSheetRef.current.expand();
-                  }
-                }
-              >        
-                <Entypo name="dots-three-vertical" size={20} color={'white'} />
-              </TouchableOpacity>
-            </BlurView>
-          </View>
+        <View style={{top: 0,flex: 1, flexDirection: 'row',position: 'absolute',width: '100%',}}>
+          <TouchableOpacity style={{backgroundColor: GlobalStyles.colorSet.neutral11, overflow: 'hidden',height: 45,top: 40,borderRadius: 15,zIndex: 999,left: 15,}}>
+            {/* <Text style={{ color: 'white', top: 3, }}>{user.username}</Text>  */}
+            <Ionicons name="chevron-back" size={24} color="white" />
+          </TouchableOpacity>
+          <TouchableOpacity style={{backgroundColor: GlobalStyles.colorSet.neutral11, padding: 13,}}
+            onPress={() => 
+              { hideNavBar(navigation); bottomSheetRef.current.expand();}
+            }
+          >        
+            <Entypo name="dots-three-vertical" size={20} color={'white'} />
+          </TouchableOpacity>
           <Pressable onPress={() => pickImage('headers')}
             style={{position: 'absolute', top: 0, height: height * .175, width: '100%', zIndex: 1, backgroundColor: GlobalStyles.colorSet.neutral11, left: 0, }}
           >
-            {uploading ?
+            {uploadingcover ?
               <ActivityIndicator color="#fff" animating size="large" />
               :
-                image ?
+                cover ?
                   <Image
                     style={profilestyles.bckgrndimg}
-                    source={{ uri: image }}
+                    source={{ uri: cover }}
                   />
                 :
                   <View style={{flex: 1, flexDirection: 'row', justifyContent: 'center', alignItems: 'center', width: '100%', 
@@ -151,9 +138,30 @@ export default function ProfileMain({ navigation }) {
                 Followers
               </Text>
             </View>
-            <View style={[profilestyles.fpfpP, { paddingHorizontal: 75, width: width * .136, }]} >
-              <Image source={BlankPFP} style={{ width: width * .266666667, height: width * .266666667, borderRadius: 16 }} />
-            </View>
+            <Pressable style={[profilestyles.fpfpP, { marginHorizontal: width * .05, width: width * .3,
+              backgroundColor: GlobalStyles.colorSet.neutral11,
+              height: width * .3,
+              borderRadius: 16,
+              alignItems: 'center',
+              justifyContent: 'center',
+            }]}
+              onPress={() => pickImage('profilepic')} disabled={uploadingpfp}
+            >
+              {uploadingpfp ?
+                <ActivityIndicator color="#fff" animating size="large" />
+              :
+                pfp ?
+                  <Image
+                    style={{ width: width * .3, height: width * .3, borderRadius: 16, }}
+                    source={{ uri: pfp }}
+                  />
+                :
+                  <Image source={BlankPFP}
+                    style={{ width: width * .266666667, height: width * .266666667, borderRadius: 16 }}
+                  />
+              }
+            </Pressable>
+
             <View 
               style={[profilestyles.fpfpP, {
                 top: -10,
@@ -189,6 +197,11 @@ export default function ProfileMain({ navigation }) {
               {user.name}
             </Text>
           </View>
+          <TouchableOpacity style={{ backgroundColor: GlobalStyles.colorSet.red7, paddingHorizontal: width * .05,
+            paddingVertical: height * .01, borderRadius: 8, marginTop: height * .015
+          }}>
+            <Text style={[profilestyles.grays, { fontSize: 18, fontWeight: '600' }]}>Edit Profile</Text>
+          </TouchableOpacity>
           {user.bio &&
             <View 
               style={[
@@ -282,10 +295,6 @@ export default function ProfileMain({ navigation }) {
           <View style={{left: 0, marginLeft: -27,}}>
             <Sepline width={width} height={1} preserveAspectRatio="none" />
           </View>
-          <Pressable style={profilestyles.bottomsheetpressables}>
-            <SwitchIcon />
-            <Text style={profilestyles.bottomsheetpressablestext}>Switch Account</Text>
-          </Pressable>
           <Pressable style={profilestyles.bottomsheetpressables} onPress={() => {bottomSheetRef.current.close(), logout()}}>
             <LogoutIcon />
             <Text style={[profilestyles.bottomsheetpressablestext, {color: GlobalStyles.colorSet.red7,}]}>Log Out</Text>

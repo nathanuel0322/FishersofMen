@@ -1,9 +1,6 @@
 import React from 'react';
 import {Text, View, StyleSheet, TouchableOpacity} from 'react-native';
 import SettingsStackHeader from '../components/settings/SettingsStackHeader';
-import { Ionicons } from '@expo/vector-icons';
-
-import LanguageIcon from '../assets/icons/languageicon.svg';
 import PrivacyIcon from '../assets/icons/privacyicon.svg';
 import AccountIcon from '../assets/icons/accountdetailicon.svg';
 
@@ -12,10 +9,6 @@ export default function Settings({ navigation }) {
     <View>
       <SettingsStackHeader navigation={navigation} currentPage={'Settings'} navtoPage={'ProfileMain'} hideRightButton={true} />
       <View style={{left: 0}}>
-        <TouchableOpacity style={settingsstyles.settingspressables} onPress={() => navigation.navigate("Languages")}>
-          <LanguageIcon />
-          <Text style={settingsstyles.settingspressablestext}>Language</Text>
-        </TouchableOpacity>
         <TouchableOpacity style={settingsstyles.settingspressables} onPress={() => navigation.navigate("Privacy")}>
           <PrivacyIcon />
           <Text style={settingsstyles.settingspressablestext}>Privacy</Text>

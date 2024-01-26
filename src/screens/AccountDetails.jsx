@@ -4,8 +4,6 @@ import { BlurView } from 'expo-blur';
 import GlobalStyles from '../GlobalStyles';
 
 import ArrowLeftIcon from '../assets/icons/arrowlefticon.svg'; 
-import LanguageIcon from '../assets/icons/languageicon.svg';
-import SocialMediaIcon from '../assets/icons/socialmediaicon.svg';
 import PrivacyIcon from '../assets/icons/privacyicon.svg';
 import AccountIcon from '../assets/icons/accountdetailicon.svg';
 
@@ -65,14 +63,6 @@ export default function AccountDetails({navigation}) {
             </Text>
         </View>
         <View style={{left: 0}}>
-            <TouchableOpacity style={settingsstyles.settingspressables} onPress={() => console.log(navigation.getState().index)}>
-                <LanguageIcon />
-                <Text style={settingsstyles.settingspressablestext}>Language</Text>
-            </TouchableOpacity>
-            <TouchableOpacity style={settingsstyles.settingspressables}>
-                <SocialMediaIcon />
-                <Text style={settingsstyles.settingspressablestext}>Social Media</Text>
-            </TouchableOpacity>
             <TouchableOpacity style={settingsstyles.settingspressables}>
                 <PrivacyIcon />
                 <Text style={settingsstyles.settingspressablestext}>Privacy</Text>

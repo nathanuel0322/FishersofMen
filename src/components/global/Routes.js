@@ -48,7 +48,7 @@ export const Routes = () => {
       if (churcherror) {
         console.log(error);
       } else {
-        console.log("churches:", churchdata);
+        // console.log("churches:", churchdata);
         setChurches(churchdata);
       }
 

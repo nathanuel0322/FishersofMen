@@ -80,21 +80,20 @@ export const uploadFileToBackblaze = async (imgres, location, replace) => {
             // Add cache-busting query parameter
             const cacheBustedFilelink = `${filelink}?v=${Date.now()}`;
 
-            if (location === "headers") {
-                try {
-                    const { data, error } = await supabase.from("users")
-                        .update({ coverurl: cacheBustedFilelink })
-                        .eq("email", user.user_metadata.email)
-                        .select();
-                    if (error) {
-                        console.error("Error inserting file into database:", error);
-                        throw new Error("Error inserting file into database");
-                    }
-                    return cacheBustedFilelink;
-                } catch (error) {
-                    console.error("Error updating user:", error);
-                    throw new Error("Error updating user");
+            try {
+                const updateObject = location === "headers" ? { coverurl: cacheBustedFilelink } : { imgurl: cacheBustedFilelink };
+                const { data, error } = await supabase.from("users")
+                    .update(updateObject)
+                    .eq("email", user.user_metadata.email)
+                    .select();
+                if (error) {
+                    console.error("Error inserting file into database:", error);
+                    throw new Error("Error inserting file into database");
                 }
+                return cacheBustedFilelink;
+            } catch (error) {
+                console.error("Error updating user:", error);
+                throw new Error("Error updating user");
             }
         } else {
             console.error('File upload failed:', uploadResponse.status);

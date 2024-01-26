@@ -1,7 +1,6 @@
 import React, { useContext, useEffect, useState } from 'react';
-import {Dimensions, ScrollView, StyleSheet, TouchableOpacity, View, useWindowDimensions, Image, Text } from 'react-native';
+import {Dimensions, ScrollView, StyleSheet, TouchableOpacity, View, useWindowDimensions, Image, Text, Pressable } from 'react-native';
 import SearchBar from '../components/maps/SearchBar.jsx';
-import Filter from '../components/maps/Filter.jsx';
 import ViewMap from '../components/maps/ViewMap.jsx';
 import ProfileIcon from '../assets/icons/profile.svg';
 import { AuthContext } from '../components/global/AuthProvider.jsx';
@@ -9,7 +8,6 @@ import { AuthContext } from '../components/global/AuthProvider.jsx';
 const { width, height } = Dimensions.get("window");
     
 const CARD_HEIGHT = height / 14;
-const CARD_WIDTH = (height / 3) - 50;
 
 export default function Maps({ navigation }) {
   const { height, width } = useWindowDimensions();
@@ -40,6 +38,20 @@ export default function Maps({ navigation }) {
           justifyContent: 'space-between',
         }}
       >
+        {searchResults.length !== 0 && (
+          <Pressable style={{
+            position: 'absolute',
+            top: 0,
+            bottom: 0,
+            left: -18,
+            right: 0,
+            backgroundColor: 'rgba(0, 0, 0, 0.5)',
+            zIndex: 10,
+            height: height,
+            width: width,
+          }} onPress={() => setSearchResults([])}>
+          </Pressable>
+        )}
         <TouchableOpacity style={{
           flex: 1,
           borderRadius: 18, 
@@ -50,13 +62,17 @@ export default function Maps({ navigation }) {
         }} onPress={() => navigation.navigate('Profile')}>
           <ProfileIcon width={20} height={20} marginHorizontal={4} />
         </TouchableOpacity>
-        <View style={{ flex: 5 }}>
+        <View style={{ flex: 5, zIndex: 20 }} id='search'>
           <SearchBar search={search} setSearch={setSearch} />
           {searchResults.length !== 0 && (
-            <ScrollView style={{height: height * .708}}>
+            <ScrollView style={{ flexDirection: 'column', position: 'absolute',
+              marginTop: height * .075, width: '100%', maxHeight: height * .8
+            }}>
               {searchResults.map((church, key) => (
-                <TouchableOpacity key={key} style={styles.card} onPress={() => navigation.navigate('ChurchDetails', { church: church })}>
-                  {/* if photo reference is undefined, use icon, which is a square, so also alter styles */}
+                <TouchableOpacity key={key} style={styles.card}
+                  onPress={() => navigation.navigate('ChurchDetails', { church: church })}
+                >
+                  {/* if photo  reference is undefined, use icon, which is a square, so also alter styles */}
                   <Image source={{uri: church.photo_reference ? `https://maps.googleapis.com/maps/api/place/photo?maxwidth=400&photoreference=${church.photo_reference}&key=${process.env.EXPO_PUBLIC_API_GOOGLE_API_KEY}` : "https://maps.gstatic.com/mapfiles/place_api/icons/v1/png_71/worship_general-71.png"}}
                     style={church.photo_reference ? styles.cardImage : [styles.cardImage, { borderRadius: 70, width: 40, height: 40, flex: 1, marginLeft: "2%" }]}
                     resizeMode="cover"
@@ -73,9 +89,6 @@ export default function Maps({ navigation }) {
               ))}
             </ScrollView>
           )}
-        </View>
-        <View style={{ flex: 1 }}>
-          <Filter />
         </View>
       </View>
       <View
@@ -101,20 +114,20 @@ const styles = StyleSheet.create({
     padding: 10,
     elevation: 2,
     backgroundColor: "#FFF",
-    marginHorizontal: 10,
     shadowColor: "#000",
     shadowRadius: 5,
     shadowOpacity: 0.3,
     shadowOffset: { x: 2, y: -2 },
     height: CARD_HEIGHT,
-    width: CARD_WIDTH * 1.2,
+    width: '100%',
     overflow: "hidden",
     borderRadius: 12,
     flex: 1,
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "center",
-    columnGap: '10%'
+    columnGap: '10%',
+    marginVertical: height * 0.005,
   },
   cardImage: {
     flex: 2,

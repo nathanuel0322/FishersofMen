@@ -1,8 +1,6 @@
 import React from 'react';
 import {createStackNavigator} from '@react-navigation/stack';
 import Settings from '../../screens/Settings.jsx';
-import Languages from '../../screens/Languages';
-import SocialMedia from '../../screens/SocialMedia';
 import Privacy from '../../screens/Privacy';
 import AccountDetails from '../../screens/AccountDetails';
 import BlockedAccounts from '../../screens/BlockedAccounts.jsx';
@@ -15,16 +13,6 @@ export default function SettingsStack({navigation}) {
             <Stack.Screen 
                 name='Settings'
                 component={Settings}
-                options={{headerShown: false}} 
-            />
-            <Stack.Screen 
-                name='Languages'
-                component={Languages}
-                options={{headerShown: false}} 
-            />
-            <Stack.Screen 
-                name='Social Media'
-                component={SocialMedia}
                 options={{headerShown: false}} 
             />
             <Stack.Screen 
