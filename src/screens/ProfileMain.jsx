@@ -84,9 +84,14 @@ export default function ProfileMain({ navigation }) {
     <View style={{flex: 1, backgroundColor: GlobalStyles.colorSet.primary1,}}>
       <ScrollView style={{width: width, flexDirection: 'column', minHeight: height}}>
         <View style={{top: 0,flex: 1, flexDirection: 'row',position: 'absolute',width: '100%',}}>
-          <TouchableOpacity style={{backgroundColor: GlobalStyles.colorSet.neutral11, overflow: 'hidden',height: 45,top: 40,borderRadius: 15,zIndex: 999,left: 15,}}>
+          <TouchableOpacity style={{backgroundColor: GlobalStyles.colorSet.neutral11, width: '10%',
+            overflow: 'hidden',height: 45,top: 40,borderRadius: 15,zIndex: 999,left: '50%', alignItems: 'center',
+            justifyContent: 'center',
+          }}
+            onPress={() => navigation.goBack()}
+          >
             {/* <Text style={{ color: 'white', top: 3, }}>{user.username}</Text>  */}
-            <Ionicons name="chevron-back" size={24} color="white" />
+            <Ionicons name="chevron-back" size={27} color="white" />
           </TouchableOpacity>
           <TouchableOpacity style={{backgroundColor: GlobalStyles.colorSet.neutral11, padding: 13,}}
             onPress={() => 
