@@ -3,7 +3,7 @@ import { View, TextInput, useWindowDimensions } from "react-native";
 import GlobalStyles from "../../GlobalStyles";
 import SearchIcon from "../../assets/icons/searchicon.svg";
 
-export default function SearchBar({ search, setSearch }) {
+export default function SearchBar({ search, setSearch, onPressFunc }) {
     const { height } = useWindowDimensions();
     return(
         <View
@@ -29,6 +29,7 @@ export default function SearchBar({ search, setSearch }) {
                 placeholder="Search"
                 placeholderTextColor={GlobalStyles.colorSet.neutral5}
                 autoCapitalize="none"
+                onFocus={onPressFunc}
             />
             <SearchIcon 
                 width={20} 

@@ -12,7 +12,7 @@ const { width, height } = Dimensions.get("window");
 const CARD_HEIGHT = height / 14;
 const CARD_WIDTH = (height / 3) - 50;
 
-export default function ViewMap({ navigation }) {
+export default function ViewMap({ navigation, mapView, scrollRef, onMarkerandCardPress }) {
   const [start, setStart] = useState(0); // start index for slicing
   const [end, setEnd] = useState(10); // end index for slicing
   const { location, _getLocationAsync, churches } = useContext(AuthContext);
@@ -20,8 +20,6 @@ export default function ViewMap({ navigation }) {
   const indexRef = useRef(0);
   const animation = useRef(new Animated.Value(0));
   const regionTimeout = useRef(null);
-  const mapView = createRef();
-  const scrollRef = useRef();
   let curlat = location ? location.coords.latitude : 40.730610;
   let curlong = location ? location.coords.longitude : -73.935242;
 
@@ -240,7 +238,7 @@ export default function ViewMap({ navigation }) {
   ]
 
   function currentLocAnimate() {
-    mapView.current?.animateToRegion({
+    mapView?.current?.animateToRegion({
       latitude: curlat, 
       longitude: curlong,
       latitudeDelta: 0.004757,
@@ -251,16 +249,6 @@ export default function ViewMap({ navigation }) {
   const animateMap = () => {
     _getLocationAsync(true);
     currentLocAnimate();
-  }
-
-  const onMarkerandCardPress = (marker, index) => {
-    mapView.current?.animateToRegion({
-      latitude: marker.lat,
-      longitude: marker.lng,
-      latitudeDelta: 0.004757,
-      longitudeDelta: 0.006866,
-    }, 1000)
-    scrollRef.current.scrollToIndex({ index, animated: true, viewPosition: 0.5 })
   }
 
   useEffect(() => {

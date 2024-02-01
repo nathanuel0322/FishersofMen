@@ -1,9 +1,10 @@
-import React, {useContext, useState} from 'react';
-import {View, Text, TouchableOpacity, Image, StyleSheet, Alert} from 'react-native';
+import React, {useContext, useEffect, useState} from 'react';
+import {View, Text, TouchableOpacity, Image, StyleSheet, Alert, KeyboardAvoidingView, Platform} from 'react-native';
 import FormInput from '../components/global/FormInput.jsx';
 import FormButton from '../components/global/FormButton.jsx';
 import { AuthContext } from '../components/global/AuthProvider';
 import GlobalStyles from '../GlobalStyles';
+import { supabase } from '../../supabase.js';
 
 
 const LoginScreen = ({navigation}) => {
@@ -12,9 +13,26 @@ const LoginScreen = ({navigation}) => {
 
   const { login } = useContext(AuthContext);
 
+  useEffect(() => {
+    /**
+    * Step 2: Once the user is redirected back to your application,
+    * ask the user to reset their password.
+    */
+    supabase.auth.onAuthStateChange(async (event, session) => {
+      if (event == "PASSWORD_RECOVERY") {
+        const newPassword = prompt("What would you like your new password to be?");
+        const { data, error } = await supabase.auth.updateUser({ password: newPassword })
+
+        if (data) alert("Password updated successfully!")
+        if (error) alert("There was an error updating your password.")
+      }
+    })
+  }, [])
+
   return (
-    
-    <View style={styles.container}>
+    <KeyboardAvoidingView style={styles.container}
+      behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
+    >
       <Image
         source={require('../assets/images/mainicon.jpeg')}
         style={styles.image}
@@ -43,29 +61,21 @@ const LoginScreen = ({navigation}) => {
         onPress={() => login(email, password)}
       />
 
-      {/* <TouchableOpacity style={styles.forgotButton} onPress={
-        async() => await sendPasswordResetEmail(auth, email)
-        .then(() => {
-          if (email.includes('@') && email.includes('.com')) {
-            Alert.alert("Your password reset has been sent to your email", '', [
-              { text: 'OK', onPress: () => console.log('Your password reset has been sent to your email')},
-            ])
+      {/* <TouchableOpacity style={styles.forgotButton} onPress={async() => {
+        if (email === "") {
+          Alert.alert("Please enter your email address.")
+        } else {
+          const { data, error } = await supabase.auth.resetPasswordForEmail(email)
+          if (error) {
+            console.log(error)
+            Alert.alert("There was an error sending the password reset email.")
+          } else {
+            console.log(data)
+            Alert.alert("Password reset email sent.")
           }
-          else{
-            Alert.alert("Please enter a valid email.", '', [
-              { text: 'OK', onPress: () => console.log('Invalid email')},
-            ])
-          }
-        })
-        .catch(e => {
-          if (e.code === 'auth/invalid-email'){
-            Alert.alert("Please enter a valid email.", '', [
-              { text: 'OK', onPress: () => console.log('Invalid email')},
-            ])
-          }
-        })
-      }>
-        <Text style={styles.navButtonText}>Forgot Password?</Text>
+        }
+      }}>
+        <Text style={[styles.navButtonText, {color: GlobalStyles.colorSet.accent1}]}>Forgot Password?</Text>
       </TouchableOpacity> */}
 
       <TouchableOpacity
@@ -75,7 +85,7 @@ const LoginScreen = ({navigation}) => {
           Don't have an account? Create here
         </Text>
       </TouchableOpacity>
-    </View>
+    </KeyboardAvoidingView>
   );
 };
 

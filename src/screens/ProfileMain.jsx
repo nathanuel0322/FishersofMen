@@ -93,12 +93,15 @@ export default function ProfileMain({ navigation }) {
             {/* <Text style={{ color: 'white', top: 3, }}>{user.username}</Text>  */}
             <Ionicons name="chevron-back" size={27} color="white" />
           </TouchableOpacity>
-          <TouchableOpacity style={{backgroundColor: GlobalStyles.colorSet.neutral11, padding: 13,}}
+          <TouchableOpacity style={{backgroundColor: GlobalStyles.colorSet.neutral11, width: '10%',
+            overflow: 'hidden', height: 45,top: 40, borderRadius: 15, zIndex: 999, right: width * -.75, alignItems: 'center',
+            justifyContent: 'center',
+          }}
             onPress={() => 
               { hideNavBar(navigation); bottomSheetRef.current.expand();}
             }
           >        
-            <Entypo name="dots-three-vertical" size={20} color={'white'} />
+            <Entypo name="dots-three-vertical" size={27} color={'white'} />
           </TouchableOpacity>
           <Pressable onPress={() => pickImage('headers')}
             style={{position: 'absolute', top: 0, height: height * .175, width: '100%', zIndex: 1, backgroundColor: GlobalStyles.colorSet.neutral11, left: 0, }}

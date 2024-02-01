@@ -28,13 +28,15 @@ export const Routes = () => {
       const { data: { user } } = await supabase.auth.getUser();
       console.log("user: ", user)
       // get username of user from "users" table
-      const { data: userdata, error: usererror } = await supabase.from("users").select("*").eq("email", user.email);
-      if (usererror) {
-        console.log("usererror: ", usererror)
+      if (user) {
+        const { data: userdata, error: usererror } = await supabase.from("users").select("*").eq("email", user.email);
+        if (usererror) {
+          console.log("usererror: ", usererror)
+        }
+        console.log("userdata: ", userdata)
+        console.log("\nuser set to: ", Object.assign(user, userdata[0]))
+        setUser(Object.assign(user, userdata[0]))
       }
-      console.log("userdata: ", userdata)
-      console.log("\nuser set to: ", Object.assign(user, userdata[0]))
-      setUser(Object.assign(user, userdata[0]))
       // setUser(
       let { status } = await Location.requestForegroundPermissionsAsync();
       if (status !== 'granted') {

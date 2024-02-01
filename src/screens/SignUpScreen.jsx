@@ -1,5 +1,5 @@
-import React, {useContext, useEffect, useRef, useState} from 'react';
-import {View, Text, TouchableOpacity, Image, StyleSheet, Alert, KeyboardAvoidingView, Animated, Keyboard, Platform, useWindowDimensions} from 'react-native';
+import React, {useContext, useState} from 'react';
+import {View, Text, TouchableOpacity, Image, StyleSheet, Alert, KeyboardAvoidingView, Platform, useWindowDimensions} from 'react-native';
 import FormInput from '../components/global/FormInput.jsx';
 import FormButton from '../components/global/FormButton.jsx';
 import { AuthContext } from '../components/global/AuthProvider';
@@ -11,59 +11,19 @@ const SignupScreen = ({navigation}) => {
   const [password, setPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
   const { height } = useWindowDimensions();
-
   const { register } = useContext(AuthContext);
-
-  // when Keyboard will show, specfically when "Confirm Password" is selected, page will scroll up
-  const keyboardHeight = useRef(new Animated.Value(0)).current;
-  const [keyboardOpen, setKeyboardOpen] = useState(false);
-
-  const keyboardHide = (event) => {
-    setKeyboardOpen(false);
-    Animated.timing(keyboardHeight, {
-      duration: event.duration,
-      toValue: 0,
-      useNativeDriver: true,
-    }).start();
-  }
-
-  const keyboardHeightInterpolate = keyboardHeight.interpolate({
-    inputRange: [0, height * .1],
-    outputRange: [0, -height * .1],
-  })
-  const keyboardStyle = {
-    transform: [
-      {
-        translateY: keyboardHeightInterpolate,
-      }
-    ]
-  }
-
-  useEffect(() => {
-    const keyboardWillHideListener = Keyboard.addListener(
-      'keyboardWillHide',
-      keyboardHide
-    );
-
-    const keyboardDidHideListener = Keyboard.addListener(
-      'keyboardDidHide',
-      keyboardHide
-    );
-    return () => {
-      keyboardWillHideListener.remove();
-      keyboardDidHideListener.remove();
-    };
-  }, []);
   
   return(
-    <Animated.View style={[styles.container, keyboardStyle]}>
+    <KeyboardAvoidingView style={styles.container}
+      behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
+    >
       <Image 
         source={require('../assets/images/mainicon.jpeg')}
         style={styles.image}
       />
-      <Animated.Text style={styles.text}>
+      <Text style={styles.text}>
         Create an Account
-      </Animated.Text>
+      </Text>
 
       <FormInput
         labelValue={email}
@@ -96,14 +56,6 @@ const SignupScreen = ({navigation}) => {
         placeholderText="Confirm Password"
         iconType="lock"
         secureTextEntry={true}
-        onFocus={() => {
-          console.log('keyboardOpen', keyboardOpen);
-          Animated.timing(keyboardHeight, {
-            duration: 100,
-            toValue: height * .1,
-            useNativeDriver: true,
-          }).start();
-        }}
       />
 
       <FormButton
@@ -125,7 +77,7 @@ const SignupScreen = ({navigation}) => {
           Have an account? Sign In
         </Text>
       </TouchableOpacity>
-    </Animated.View>
+    </KeyboardAvoidingView>
   );
 };
 
