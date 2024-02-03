@@ -83,7 +83,8 @@ export const Routes = () => {
   }, [appIsReady]);
 
   if (loading) {
-    return <ActivityIndicator size="large" />
+    // align in very center
+    return <ActivityIndicator size="large" style={{flex: 1, justifyContent: 'center', alignItems: 'center'}} />
   }
 
   return (

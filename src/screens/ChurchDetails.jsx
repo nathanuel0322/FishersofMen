@@ -1,10 +1,25 @@
 import { Image, Linking, Platform, StyleSheet, Text, TouchableOpacity, View } from "react-native";
-import { MaterialIcons, Ionicons } from '@expo/vector-icons';
+import { MaterialIcons, Ionicons, Feather } from '@expo/vector-icons';
 import GlobalStyles from "../GlobalStyles";
+import { useContext, useState } from "react";
+import { AuthContext } from "../components/global/AuthProvider";
+import { supabase } from "../../supabase";
+import Animated, { useAnimatedProps } from "react-native-reanimated";
+import { Path, Svg } from "react-native-svg";
+
+const AnimatedPath = Animated.createAnimatedComponent(Path);
 
 export default function ChurchDetails({ navigation, route }) {
+    const { user } = useContext(AuthContext);
     const { church } = route.params;
+    const [isFavorite, setIsFavorite] = useState(user.favorites?.includes(church.id));
     console.log("church:", church);
+    const animatedProps = useAnimatedProps(() => {
+      return {
+        fill: isFavorite ? 'yellow' : 'none',
+      };
+    });
+
     const openMaps = () => {
         const url = Platform.select({
             ios: `maps://app?saddr=CURRENT_LOCATION&daddr=${church.lat},${church.lng}&q=${encodeURIComponent(church.name)}&dirflg=d`,
@@ -25,13 +40,37 @@ export default function ChurchDetails({ navigation, route }) {
 
     return (
         <View style={styles.container}>
-            <TouchableOpacity onPress={() => navigation.goBack()}
-                style={{ position: 'absolute', top: '7.5%', left: '10%', padding: 16, borderRadius: 16,
-                    backgroundColor: GlobalStyles.colorSet.neutral11,
-                }}
-            >
-                <Ionicons name="chevron-back" size={24} color="white" />
-            </TouchableOpacity>
+            <View style={{ flexDirection: 'row', justifyContent: 'space-between', width: '90%', position: 'absolute', top: '7.5%', alignItems: 'center' }}>
+                <TouchableOpacity onPress={() => navigation.goBack()}
+                    style={{ padding: 16, borderRadius: 16, backgroundColor: GlobalStyles.colorSet.neutral11 }}
+                >
+                    <Ionicons name="chevron-back" size={24} color="white" />
+                </TouchableOpacity>
+                <TouchableOpacity style={{ alignItems: 'center', justifyContent: 'center', padding: 16 }}
+                    onPress={async() => {
+                        if (isFavorite) {
+                            const { error } = await supabase
+                            .from('users')
+                            .update({ favorites: user.favorites ? user.favorites.filter(favorite => favorite !== church.id) : [] })
+                        } else {
+                            const { error } = await supabase
+                            .from('users')
+                            .update({ favorites: user.favorites ? [...user.favorites, church.id] : [church.id] })
+                        }
+                        setIsFavorite(!isFavorite);
+                    }}
+                >
+                    <Feather name="star" size={36} color="yellow" />
+                    <Svg width="50" height="50" viewBox="0 0 50 50">
+                        <AnimatedPath
+                            d="M25 2.5l7.5 15 16.5 2.5-12 11.5 3 17.5-15.5-8.5-15.5 8.5 3-17.5-12-11.5 16.5-2.5z"
+                            stroke="white"
+                            strokeWidth={4}
+                            animatedProps={animatedProps}
+                        />
+                    </Svg>
+                </TouchableOpacity>
+            </View>
             <Image style={styles.image} source={{ uri: church.photo_reference ?
                 `https://maps.googleapis.com/maps/api/place/photo?maxwidth=400&photoreference=${church.photo_reference}&key=${process.env.EXPO_PUBLIC_API_GOOGLE_API_KEY}`
             :

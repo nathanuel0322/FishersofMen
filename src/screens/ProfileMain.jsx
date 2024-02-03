@@ -29,7 +29,7 @@ export default function ProfileMain({ navigation }) {
   console.log("pfp: " + pfp);
 
   const bottomSheetRef = useRef(BottomSheet);
-  const snapPoints = useMemo(() => [0.1, '25%'], []);
+  const snapPoints = useMemo(() => [0.1, '20%'], []);
 
   const pickImage = async (folder) => {
     let pickerResult = await ImagePicker.launchImageLibraryAsync({ quality: 0.5, base64: true });
