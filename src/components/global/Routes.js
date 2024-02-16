@@ -2,7 +2,7 @@ import {GestureHandlerRootView} from 'react-native-gesture-handler';
 import React, {useContext, useState, useEffect, useCallback} from 'react';
 import {NavigationContainer} from '@react-navigation/native';
 import Theme from './theme.js';
-import { ActivityIndicator, SafeAreaView, StatusBar, StyleSheet, View} from 'react-native';
+import { ActivityIndicator, StatusBar, StyleSheet, View} from 'react-native';
 import * as Location from 'expo-location';
 
 import AuthStack from './AuthStack.js';
@@ -16,7 +16,7 @@ import { AuthContext } from './AuthProvider.jsx';
 SplashScreen.preventAutoHideAsync();
 
 export const Routes = () => {
-  const { currentUserId, setCurrentUserId, setLocation, setUser, setChurches } = useContext(AuthContext);
+  const { setLocation, setUser, setChurches } = useContext(AuthContext);
   const [appIsReady, setAppIsReady] = useState(false);
   const [session, setSession] = useState(null);
   const [loading, setLoading] = useState(true);

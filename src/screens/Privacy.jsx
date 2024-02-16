@@ -10,22 +10,8 @@ import { supabase } from '../../supabase';
 export default function Privacy({navigation}) {
   const [isEnabled, setIsEnabled] = useState(false);
   const { height, width } = useWindowDimensions();
-  const [isPrivate, setIsPrivate] = useState(false);
-  const { user } = useContext(AuthContext);
-  
-  useEffect(() => {
-    (async () => {
-      const { data: userdata, error: usererror } = await supabase.from("users").select("*").eq("email", user.email).single();
-      if (usererror) {
-        console.log("error getting user data:", usererror);
-      } else {
-        // console.log("user data:", userdata);
-        if (userdata.private) {
-          setIsPrivate(true);
-        }
-      }
-    })()
-  }, []);
+  const { user, setUser } = useContext(AuthContext);
+  const [isPrivate, setIsPrivate] = useState(user.private);
 
   // useEffect(() => {
   //   console.log("isPrivate updated to:", isPrivate);
@@ -38,6 +24,7 @@ export default function Privacy({navigation}) {
     } else {
       console.log("data:", data);
       setIsPrivate(!prev);
+      setUser({...user, private: !prev})
     }
   }
     

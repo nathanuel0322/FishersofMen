@@ -6,6 +6,7 @@ import GlobalStyles from "../../GlobalStyles";
 import CurrentLocationIcon from "../../assets/icons/currentlocation.svg";
 import { FontAwesome } from '@expo/vector-icons';
 import { AuthContext } from "../global/AuthProvider";
+import { supabase } from "../../../supabase";
 
 const { width, height } = Dimensions.get("window");
     
@@ -15,7 +16,7 @@ const CARD_WIDTH = (height / 3) - 50;
 export default function ViewMap({ navigation, mapView, scrollRef, onMarkerandCardPress }) {
   const [start, setStart] = useState(0); // start index for slicing
   const [end, setEnd] = useState(10); // end index for slicing
-  const { location, _getLocationAsync, churches } = useContext(AuthContext);
+  const { location, _getLocationAsync, churches, user, setUser } = useContext(AuthContext);
   const { height, width } = useWindowDimensions();
   const indexRef = useRef(0);
   const animation = useRef(new Animated.Value(0));
@@ -418,7 +419,14 @@ export default function ViewMap({ navigation, mapView, scrollRef, onMarkerandCar
                 backgroundColor={GlobalStyles.colorSet.primary1}
                 color = {"white"}
                 iconStyle={{ marginLeft: 4, marginRight: 4 }}
-                onPress={() => {
+                onPress={async () => {
+                  // update user.favorites with recents before navigating to church details
+                  const { data, error } = await supabase.from('users').select('favorites').eq('email', user.email).single();
+                  if (error) console.log("error:", error)
+                  else {
+                    console.log("data.favorites:", data.favorites);
+                    setUser({ ...user, favorites: data.favorites });
+                  }
                   navigation.navigate('ChurchDetails', { church: marker });
                 }}
               />

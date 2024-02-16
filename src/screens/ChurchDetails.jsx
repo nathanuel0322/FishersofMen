@@ -1,7 +1,7 @@
 import { Image, Linking, Platform, StyleSheet, Text, TouchableOpacity, View } from "react-native";
 import { MaterialIcons, Ionicons, Feather } from '@expo/vector-icons';
 import GlobalStyles from "../GlobalStyles";
-import { useContext, useState } from "react";
+import { useContext, useEffect, useState } from "react";
 import { AuthContext } from "../components/global/AuthProvider";
 import { supabase } from "../../supabase";
 import Animated, { useAnimatedProps } from "react-native-reanimated";
@@ -11,14 +11,15 @@ const AnimatedPath = Animated.createAnimatedComponent(Path);
 
 export default function ChurchDetails({ navigation, route }) {
     const { user } = useContext(AuthContext);
-    const { church } = route.params;
+    console.log("user favorites:", user.favorites)
+    const { church } = route.params
     const [isFavorite, setIsFavorite] = useState(user.favorites?.includes(church.id));
+
+    useEffect(() => {
+        console.log("isFavorite changed to:", isFavorite);
+    }, [isFavorite]);
+
     console.log("church:", church);
-    const animatedProps = useAnimatedProps(() => {
-      return {
-        fill: isFavorite ? 'yellow' : 'none',
-      };
-    });
 
     const openMaps = () => {
         const url = Platform.select({
@@ -36,7 +37,7 @@ export default function ChurchDetails({ navigation, route }) {
             }
           })
           .catch((err) => console.error('An error occurred', err));
-      };
+    };
 
     return (
         <View style={styles.container}>
@@ -48,25 +49,29 @@ export default function ChurchDetails({ navigation, route }) {
                 </TouchableOpacity>
                 <TouchableOpacity style={{ alignItems: 'center', justifyContent: 'center', padding: 16 }}
                     onPress={async() => {
-                        if (isFavorite) {
-                            const { error } = await supabase
-                            .from('users')
-                            .update({ favorites: user.favorites ? user.favorites.filter(favorite => favorite !== church.id) : [] })
-                        } else {
-                            const { error } = await supabase
-                            .from('users')
-                            .update({ favorites: user.favorites ? [...user.favorites, church.id] : [church.id] })
-                        }
+                        console.log("isFavorite initially:", isFavorite)
                         setIsFavorite(!isFavorite);
+                        if (isFavorite) {
+                            const { error } = await supabase.from('users')
+                            .update({ favorites: user.favorites ? user.favorites.filter(favorite => favorite !== church.id) : [] })
+                            .eq('email', user.email);
+                            if (error) console.log("error:", error);
+                        } else {
+                            console.log("favorites will now be:", user.favorites ? [...user.favorites, church.id] : [church.id])
+                            const { error } = await supabase.from('users')
+                            .update({ favorites: user.favorites ? [...user.favorites, church.id] : [church.id] })
+                            .eq('email', user.email);
+                            if (error) console.log("error:", error);
+                        }
                     }}
                 >
-                    <Feather name="star" size={36} color="yellow" />
-                    <Svg width="50" height="50" viewBox="0 0 50 50">
+                    {/* <Feather name="star" size={36} color="yellow" /> */}
+                    <Svg width="50" height="50" viewBox="-5 -5 60 60">
                         <AnimatedPath
                             d="M25 2.5l7.5 15 16.5 2.5-12 11.5 3 17.5-15.5-8.5-15.5 8.5 3-17.5-12-11.5 16.5-2.5z"
-                            stroke="white"
+                            stroke="yellow"
                             strokeWidth={4}
-                            animatedProps={animatedProps}
+                            fill={isFavorite ? 'yellow' : 'none'}
                         />
                     </Svg>
                 </TouchableOpacity>
