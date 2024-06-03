@@ -4,6 +4,7 @@ import SearchBar from '../components/maps/SearchBar.jsx';
 import ViewMap from '../components/maps/ViewMap.jsx';
 import ProfileIcon from '../assets/icons/profile.svg';
 import { AuthContext } from '../components/global/AuthProvider.jsx';
+import { FontAwesome } from '@expo/vector-icons';
 
 const { width, height } = Dimensions.get("window");
     
@@ -127,6 +128,17 @@ export default function Maps({ navigation }) {
             </ScrollView>
           )}
         </View>
+        <TouchableOpacity style={{
+            flex: 1,
+            borderRadius: 18, 
+            backgroundColor: GlobalStyles.colorSet.neutral11,
+            alignItems: 'center',
+            justifyContent: 'center',
+            height: '100%',
+          }} onPress={() => navigation.navigate('Feed')}
+        >
+          <FontAwesome name="globe" size={24} color="white" />
+        </TouchableOpacity>
       </View>
       <View
         style={{

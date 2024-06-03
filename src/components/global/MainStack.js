@@ -4,6 +4,7 @@ import { createStackNavigator } from '@react-navigation/stack';
 
 import Maps from '../../screens/Maps.jsx';
 import ProfileStack from '../profile/ProfileStack.js';
+import Feed from '../../screens/Feed.jsx';
 
 import GlobalStyles from '../../GlobalStyles.js';
 
@@ -74,6 +75,11 @@ export default function Tabs() {
                     </View>
                     ),
                 }}
+            />
+            <Stack.Screen
+                name='Feed'
+                component={Feed}
+                options={{headerShown: false}}
             />
             <Stack.Screen
                 name='ChurchDetails'
