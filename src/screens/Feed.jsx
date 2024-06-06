@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { supabase } from "../../supabase";
-import { TouchableOpacity, View } from "react-native";
+import { Text, TouchableOpacity, View } from "react-native";
 
 export default function Feed() {
     const [cards, setCards] = useState([]);
@@ -34,7 +34,7 @@ export default function Feed() {
                     <TouchableOpacity key={index} className="px-3 rounded-full" onPress={() => setFilter(tab)} style={{
                         backgroundColor: filter === tab ? "#1682FD" : "#EAEAEA", color: filter === tab ? "white" : "#808080"
                     }}>
-                        {tab}
+                        <Text>{tab}</Text>
                     </TouchableOpacity>
                 ))}
             </View>
@@ -61,40 +61,40 @@ export default function Feed() {
                                             e.target.src="https://cdn-icons-png.flaticon.com/512/64/64572.png"
                                         }} 
                                     />
-                                    <div className="flex flex-col !items-start">
-                                        <p>{card.user_name}</p>
-                                        <p className="text-xs" style={{ color: GlobalStyles.subtitle }}>{formatDistanceToNow(new Date(card.created_at), { addSuffix: true })}</p>
-                                    </div>
+                                    <View className="flex flex-col !items-start">
+                                        <Text>{card.user_name}</Text>
+                                        <Text className="text-xs" style={{ color: GlobalStyles.subtitle }}>{formatDistanceToNow(new Date(card.created_at), { addSuffix: true })}</Text>
+                                    </View>
                                 </View>
-                                <TouchableOpacity>
+                                {/* <TouchableOpacity>
                                     <BsThreeDotsVertical size={20} color={GlobalStyles.subtitle} />
-                                </TouchableOpacity>
+                                </TouchableOpacity> */}
                             </View>
-                            <p className="font-bold text-left">{card.title}</p>
-                            <p className="text-left">{card.body}</p>
-                            <div className="!flex-row justify-between w-full carddiv !items-start">
-                                <div className="!items-start gap-[1vw]">
+                            <Text className="font-bold text-left">{card.title}</Text>
+                            <Text className="text-left">{card.body}</Text>
+                            <View className="!flex-row justify-between w-full carddiv !items-start">
+                                <View className="!items-start gap-[1vw]">
                                     {card.tags.map((tag, index) => (
-                                        <div style={{ color: GlobalStyles.subtitle, backgroundColor: GlobalStyles.background }}
+                                        <View style={{ color: GlobalStyles.subtitle, backgroundColor: GlobalStyles.background }}
                                             className="rounded-md px-3 py-1 text-sm" key={index}
-                                        >{tag}</div>
+                                        >{tag}</View>
                                     ))}
-                                </div>
-                                <div className="!flex-row gap-[1vw] forumicons">
-                                    <div className="!flex-row text-[#808080] justify-center gap-[0.25vw]">
+                                </View>
+                                <View className="!flex-row gap-[1vw] forumicons">
+                                    <View className="!flex-row text-[#808080] justify-center gap-[0.25vw]">
                                         <IoEyeOutline /> 
-                                        <p>{card.views}</p>
-                                    </div>
-                                    <div className="!flex-row text-[#808080] justify-center gap-[0.25vw]">
+                                        <Text>{card.views}</Text>
+                                    </View>
+                                    <View className="!flex-row text-[#808080] justify-center gap-[0.25vw]">
                                         <GoComment />
-                                        <p>{card.comments.length}</p>
-                                    </div>
-                                    <div className="!flex-row text-[#808080] justify-center gap-[0.25vw]">
+                                        <Text>{card.comments.length}</Text>
+                                    </View>
+                                    <View className="!flex-row text-[#808080] justify-center gap-[0.25vw]">
                                         <FaRegThumbsUp />
-                                        <p>{card.likes}</p>
-                                    </div>
-                                </div>
-                            </div>
+                                        <Text>{card.likes}</Text>
+                                    </View>
+                                </View>
+                            </View>
                         </View>
                     ))
                 }

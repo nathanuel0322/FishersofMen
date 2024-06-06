@@ -293,147 +293,146 @@ export default function ViewMap({ navigation, mapView, scrollRef, onMarkerandCar
 
   return (
     <View>
-      <View>
-        <TouchableOpacity
-          style={{
-            position: 'absolute',
-            flex: 1,
-            top: height * 0.026,
-            left: width * 0.802666667,
-            height: width * 0.133333333,
-            width: width * 0.133333333,
-            borderRadius: 999, 
-            backgroundColor: GlobalStyles.colorSet.neutral12,
-            justifyContent: 'center',
-            alignItems: 'center',
-            zIndex: 999,
-          }}
-          onPress={() => [console.log('Recenter Pressed'), animateMap()] }
+      <TouchableOpacity
+        style={{
+          position: 'absolute',
+          flex: 1,
+          top: height * 0.026,
+          left: width * 0.802666667,
+          height: width * 0.133333333,
+          width: width * 0.133333333,
+          borderRadius: 999, 
+          backgroundColor: GlobalStyles.colorSet.neutral12,
+          justifyContent: 'center',
+          alignItems: 'center',
+          zIndex: 999,
+        }}
+        onPress={() => [console.log('Recenter Pressed'), animateMap()] }
+      >
+        <CurrentLocationIcon height={width * 0.064} />
+      </TouchableOpacity>
+      <MapView
+        ref={mapView}
+        style={{ 
+          flex: 1,
+          height: height * 0.832,
+          width: width,
+          justifyContent: 'flex-end',
+          alignItems: 'center',
+          borderRadius: 20,
+        }}
+        initialRegion={{
+          latitude: curlat,
+          longitude: curlong,
+          latitudeDelta: 0.004757,
+          longitudeDelta: 0.006866,
+        }}
+        customMapStyle={mapStyle}
+        onMapReady={() => currentLocAnimate()}
+        userInterfaceStyle= 'dark'
+        loadingEnabled={true}
+        loadingIndicatorColor='#606060'
+        loadingBackgroundColor={GlobalStyles.colorSet.primary1}
+        showsCompass={false}
+      >
+        <Marker
+          coordinate={{ latitude: curlat, longitude: curlong }}
+          anchor={{x: 0.5, y: 0.5}}
         >
-          <CurrentLocationIcon height={width * 0.064} />
-        </TouchableOpacity>
-        <MapView
-          ref={mapView}
-          style={{ 
-            flex: 1,
-            height: height * 0.832,
-            width: width,
-            justifyContent: 'flex-end',
-            alignItems: 'center',
-          }}
-          initialRegion={{
-            latitude: curlat,
-            longitude: curlong,
-            latitudeDelta: 0.004757,
-            longitudeDelta: 0.006866,
-          }}
-          customMapStyle={mapStyle}
-          onMapReady={() => currentLocAnimate()}
-          userInterfaceStyle= 'dark'
-          loadingEnabled={true}
-          loadingIndicatorColor='#606060'
-          loadingBackgroundColor={GlobalStyles.colorSet.primary1}
-          showsCompass={false}
-        >
-          <Marker
-            coordinate={{ latitude: curlat, longitude: curlong }}
-            anchor={{x: 0.5, y: 0.5}}
-          >
-            <Image
-              source={require('../../assets/icons/location.png')}
-              style={{
-                height: width * 0.17,
-                width: width * 0.17,
+          <Image
+            source={require('../../assets/icons/location.png')}
+            style={{
+              height: width * 0.17,
+              width: width * 0.17,
+            }}
+          />
+        </Marker>
+        {churches.map((marker, index) => (
+            <Marker key={index} coordinate={{latitude: marker.lat, longitude: marker.lng}}
+              anchor={{x: 0.5, y: 0.5}} 
+              onPress={() => onMarkerandCardPress(marker, index)}
+            >
+              <Animated.View style={styles.markerWrap}>
+                <Animated.Image
+                  // if photo reference is undefined, use church icon
+                  source={{uri: marker.photo_reference ? `https://maps.googleapis.com/maps/api/place/photo?maxwidth=400&photoreference=${marker.photo_reference}&key=${process.env.EXPO_PUBLIC_API_GOOGLE_API_KEY}` : "https://maps.gstatic.com/mapfiles/place_api/icons/v1/png_71/worship_general-71.png"}}
+                  style={styles.marker}
+                  resizeMode="cover"
+                />
+              </Animated.View>
+            </Marker>
+        ))}
+      </MapView>
+      <Animated.FlatList
+        ref={scrollRef}
+        initialNumToRender={churches.length / 5}
+        onEndReached={() => {
+          // User has scrolled to the bottom, append data
+          if (end < churches.length) {
+            console.log("End reached, appending data: ", end, end + 10);
+            setEnd((prevEnd) => prevEnd + 10);
+          }
+        }}
+        onScroll={(e) => {
+          if (e.nativeEvent.contentOffset.y == 0 && start > 0) {
+            console.log("Start reached, prepending data: ", start, start - 10);
+            // User has scrolled to the top, prepend data
+            setStart((prevStart) => prevStart - 10);
+          }
+        }}
+        initialScrollIndex={1}
+        onScrollToIndexFailed={(info) => {
+          scrollRef.current.scrollToOffset({ offset: info.averageItemLength * info.index, animated: true });
+          setTimeout(() => {
+            if (churches.length !== 0 && scrollRef.current !== null) {
+              scrollRef.current.scrollToIndex({ index: info.index, animated: true });
+            }
+          }, 100);
+        }}
+        horizontal
+        scrollEventThrottle={1}
+        showsHorizontalScrollIndicator={false}
+        snapToInterval={CARD_WIDTH}
+        style={styles.scrollView}
+        contentContainerStyle={styles.endPadding}
+        data={churches}
+        keyExtractor={(item, index) => String(index)}
+        renderItem={({ item: marker, index }) => (
+          <TouchableOpacity style={styles.card} onPress={() => onMarkerandCardPress(marker, index)}>
+            {/* if photo reference is undefined, use icon, which is a square, so also alter styles */}
+            <Image source={{uri: marker.photo_reference ? `https://maps.googleapis.com/maps/api/place/photo?maxwidth=400&photoreference=${marker.photo_reference}&key=${process.env.EXPO_PUBLIC_API_GOOGLE_API_KEY}` : "https://maps.gstatic.com/mapfiles/place_api/icons/v1/png_71/worship_general-71.png"}}
+              style={marker.photo_reference ? styles.cardImage : [styles.cardImage, { borderRadius: 70, width: 40, height: 40, flex: 1, marginLeft: "2%" }]}
+              resizeMode="cover"
+            />
+            <View style={styles.textContent}>
+              <Text numberOfLines={1} style={styles.cardtitle}>
+                {marker.name}
+              </Text>
+              <Text numberOfLines={1} style={styles.cardAddress}>
+                {marker.formatted_address}
+              </Text>
+            </View>
+            <FontAwesome.Button
+              style={{ flex: 1, justifyContent: 'center', alignItems: 'center', textAlign: 'center', marginRight: 0 }}
+              name="arrow-right"
+              size={25}
+              backgroundColor={GlobalStyles.colorSet.primary1}
+              color = {"white"}
+              iconStyle={{ marginLeft: 4, marginRight: 4 }}
+              onPress={async () => {
+                // update user.favorites with recents before navigating to church details
+                const { data, error } = await supabase.from('users').select('favorites').eq('email', user.email).single();
+                if (error) console.log("error:", error)
+                else {
+                  console.log("data.favorites:", data.favorites);
+                  setUser({ ...user, favorites: data.favorites });
+                }
+                navigation.navigate('ChurchDetails', { church: marker });
               }}
             />
-          </Marker>
-          {churches.map((marker, index) => (
-              <Marker key={index} coordinate={{latitude: marker.lat, longitude: marker.lng}}
-                anchor={{x: 0.5, y: 0.5}} 
-                onPress={() => onMarkerandCardPress(marker, index)}
-              >
-                <Animated.View style={styles.markerWrap}>
-                  <Animated.Image
-                    // if photo reference is undefined, use church icon
-                    source={{uri: marker.photo_reference ? `https://maps.googleapis.com/maps/api/place/photo?maxwidth=400&photoreference=${marker.photo_reference}&key=${process.env.EXPO_PUBLIC_API_GOOGLE_API_KEY}` : "https://maps.gstatic.com/mapfiles/place_api/icons/v1/png_71/worship_general-71.png"}}
-                    style={styles.marker}
-                    resizeMode="cover"
-                  />
-                </Animated.View>
-              </Marker>
-          ))}
-        </MapView>
-        <Animated.FlatList
-          ref={scrollRef}
-          initialNumToRender={churches.length / 5}
-          onEndReached={() => {
-            // User has scrolled to the bottom, append data
-            if (end < churches.length) {
-              console.log("End reached, appending data: ", end, end + 10);
-              setEnd((prevEnd) => prevEnd + 10);
-            }
-          }}
-          onScroll={(e) => {
-            if (e.nativeEvent.contentOffset.y == 0 && start > 0) {
-              console.log("Start reached, prepending data: ", start, start - 10);
-              // User has scrolled to the top, prepend data
-              setStart((prevStart) => prevStart - 10);
-            }
-          }}
-          initialScrollIndex={1}
-          onScrollToIndexFailed={(info) => {
-            scrollRef.current.scrollToOffset({ offset: info.averageItemLength * info.index, animated: true });
-            setTimeout(() => {
-              if (churches.length !== 0 && scrollRef.current !== null) {
-                scrollRef.current.scrollToIndex({ index: info.index, animated: true });
-              }
-            }, 100);
-          }}
-          horizontal
-          scrollEventThrottle={1}
-          showsHorizontalScrollIndicator={false}
-          snapToInterval={CARD_WIDTH}
-          style={styles.scrollView}
-          contentContainerStyle={styles.endPadding}
-          data={churches}
-          keyExtractor={(item, index) => String(index)}
-          renderItem={({ item: marker, index }) => (
-            <TouchableOpacity style={styles.card} onPress={() => onMarkerandCardPress(marker, index)}>
-              {/* if photo reference is undefined, use icon, which is a square, so also alter styles */}
-              <Image source={{uri: marker.photo_reference ? `https://maps.googleapis.com/maps/api/place/photo?maxwidth=400&photoreference=${marker.photo_reference}&key=${process.env.EXPO_PUBLIC_API_GOOGLE_API_KEY}` : "https://maps.gstatic.com/mapfiles/place_api/icons/v1/png_71/worship_general-71.png"}}
-                style={marker.photo_reference ? styles.cardImage : [styles.cardImage, { borderRadius: 70, width: 40, height: 40, flex: 1, marginLeft: "2%" }]}
-                resizeMode="cover"
-              />
-              <View style={styles.textContent}>
-                <Text numberOfLines={1} style={styles.cardtitle}>
-                  {marker.name}
-                </Text>
-                <Text numberOfLines={1} style={styles.cardAddress}>
-                  {marker.formatted_address}
-                </Text>
-              </View>
-              <FontAwesome.Button
-                style={{ flex: 1, justifyContent: 'center', alignItems: 'center', textAlign: 'center', marginRight: 0 }}
-                name="arrow-right"
-                size={25}
-                backgroundColor={GlobalStyles.colorSet.primary1}
-                color = {"white"}
-                iconStyle={{ marginLeft: 4, marginRight: 4 }}
-                onPress={async () => {
-                  // update user.favorites with recents before navigating to church details
-                  const { data, error } = await supabase.from('users').select('favorites').eq('email', user.email).single();
-                  if (error) console.log("error:", error)
-                  else {
-                    console.log("data.favorites:", data.favorites);
-                    setUser({ ...user, favorites: data.favorites });
-                  }
-                  navigation.navigate('ChurchDetails', { church: marker });
-                }}
-              />
-            </TouchableOpacity>
-          )}
-        />
-      </View>
+          </TouchableOpacity>
+        )}
+      />
     </View>
   )
 }
