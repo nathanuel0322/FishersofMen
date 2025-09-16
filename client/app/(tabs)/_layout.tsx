@@ -105,9 +105,9 @@ export default function TabLayout() {
                     tabBarIcon: ({ focused }: { focused: boolean }) => (
                         <View style={{ top: height > 900 ? height * 0.0145788337 : "auto" }}>
                             {focused ? (
-                                <Octicons name="comment-discussion" size={iconSizes} color="gray" />
+                                <Octicons name="comment-discussion" size={iconSizes * 0.8} color="gray" />
                             ) : (
-                                <Octicons name="comment-discussion" size={iconSizes} color="white" />
+                                <Octicons name="comment-discussion" size={iconSizes * 0.8} color="white" />
                             )}
                         </View>
                     ),
@@ -117,7 +117,8 @@ export default function TabLayout() {
             <Tabs.Screen
                 name="church-details"
                 options={{
-                    tabBarButton: () => null,
+                    href: null,
+                    // tabBarButton: () => null,
                     headerShown: false,
                     tabBarStyle: { display: "none" },
                 }}

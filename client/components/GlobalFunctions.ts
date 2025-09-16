@@ -50,6 +50,16 @@ export const showNavBar = (
     });
 };
 
+function base64ToUint8Array(base64: string) {
+  const binary = atob(base64);
+  const len = binary.length;
+  const bytes = new Uint8Array(len);
+  for (let i = 0; i < len; i++) {
+    bytes[i] = binary.charCodeAt(i);
+  }
+  return bytes;
+}
+
 // const uploadUrl = await uploadFileToBackblaze(
 //     base64String,
 //     folder,
@@ -63,7 +73,18 @@ export const uploadFileToBackblaze = async (
     try {
         console.log("replace:", replace);
         // Convert the image data from Base64 to binary
-        const binaryImage = Buffer.from(result.assets![0].base64 as string, "base64");
+        const base64 = result.assets![0].base64 as string;
+        
+// Convert the image data from Base64 -> Uint8Array
+const binaryImage = base64ToUint8Array(base64);
+
+        let body: Uint8Array | Blob;
+
+        if (Platform.OS === "web") {
+            body = binaryImage;
+        } else {
+            body = new Blob([binaryImage.buffer], { type: "image/jpeg" });
+        }
 
         // Get the SHA-1 digest of the binary image data
         const digest = Rusha.createHash().update(binaryImage).digest("hex");
@@ -137,7 +158,7 @@ export const uploadFileToBackblaze = async (
                 "Content-Length": binaryImage.length.toString(),
                 "X-Bz-Content-Sha1": digest,
             },
-            body: binaryImage,
+            body,
         });
 
         if (uploadResponse.ok) {

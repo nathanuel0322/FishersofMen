@@ -32,7 +32,7 @@ export default function Feed() {
                 .order("created_at", { ascending: false })
                 .limit(10);
             if (error) {
-                console.error(error);
+                console.error("Error fetching posts:", error);
                 return;
             }
             console.log("posts data:", data);

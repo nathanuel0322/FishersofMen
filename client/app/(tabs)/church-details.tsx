@@ -7,6 +7,7 @@ import { router, useLocalSearchParams } from "expo-router";
 import { AuthContext, Church } from "@/components/authentication/AuthProvider";
 import { colorSet } from "@/components/GlobalStyles";
 import { supabase } from "@/supabase";
+import { prettyPrint } from "@/components/GlobalFunctions";
 
 const AnimatedPath = Animated.createAnimatedComponent(Path);
 
@@ -29,15 +30,13 @@ export default function ChurchDetails() {
     useEffect(() => {
         if (!user) return;
         // get church using churchId from params
-        console.log("churchId from params:", churchId, "churches:", churches);
-        const foundChurch = churches.find((c) => c.id === churchId);
+        // console.log("churchId from params:", churchId, "churches:", churches.length);
+        const foundChurch = churches.find((c) => c.id === Number(churchId));
         if (foundChurch) {
             setChurch(foundChurch);
             const fav = user.favorites?.includes(foundChurch.id);
             if (fav !== undefined) setIsFavorite(fav);
-        } else {
-            console.log("Church not found with id:", churchId);
-        }
+        } else console.log("Church not found with id:", churchId);
     }, [churchId, churches]);
 
     const openMaps = () => {
@@ -62,23 +61,24 @@ export default function ChurchDetails() {
     if (!user || !church) return null;
 
     return (
-        <View style={styles.container}>
+        <View className="gap-[12.5vh]" style={styles.container}>
             <View
                 style={{
                     flexDirection: "row",
                     justifyContent: "space-between",
-                    width: "90%",
-                    position: "absolute",
+                    width: "95%",
                     top: "7.5%",
                     alignItems: "center",
                 }}
             >
+                {/* Back Button */}
                 <TouchableOpacity
                     onPress={() => router.back()}
                     style={{ padding: 16, borderRadius: 16, backgroundColor: colorSet.neutral11 }}
                 >
                     <Ionicons name="chevron-back" size={24} color="white" />
                 </TouchableOpacity>
+                {/* Favorite Button */}
                 <TouchableOpacity
                     style={{ alignItems: "center", justifyContent: "center", padding: 16 }}
                     onPress={async () => {
@@ -118,30 +118,32 @@ export default function ChurchDetails() {
                     </Svg>
                 </TouchableOpacity>
             </View>
-            <Image
-                style={{
-                    width: "50%",
-                    height: "25%",
-                    borderRadius: 12,
-                }}
-                source={{
-                    uri: church.photo_name
-                        ? `https://places.googleapis.com/v1/${church.photo_name}/media?maxWidthPx=400&key=${process.env.EXPO_PUBLIC_API_GOOGLE_API_KEY}`
-                        : "https://maps.gstatic.com/mapfiles/place_api/icons/v1/png_71/worship_general-71.png",
-                }}
-            />
-            <Text style={styles.text}>{church.name}</Text>
-            {/* Text will be underlined and blue, and when clicked, it will open the map app */}
-            <Text style={styles.text}>{church.formatted_address}</Text>
-            <TouchableOpacity
-                style={styles.directions}
-                onPress={() => {
-                    openMaps();
-                }}
-            >
-                <Text style={styles.directionsText}>Get Directions</Text>
-                <MaterialIcons name="directions" size={30} color="black" />
-            </TouchableOpacity>
+            <View className="flex flex-col items-center gap-4 w-full h-[60vh]">
+                <Image
+                    className="h-[25vh]"
+                    style={{
+                        width: "50%",
+                        borderRadius: 12,
+                    }}
+                    source={{
+                        uri: church.photo_name
+                            ? `https://places.googleapis.com/v1/${church.photo_name}/media?maxWidthPx=400&key=${process.env.EXPO_PUBLIC_API_GOOGLE_API_KEY}`
+                            : "https://maps.gstatic.com/mapfiles/place_api/icons/v1/png_71/worship_general-71.png",
+                    }}
+                />
+                <Text style={styles.text}>{church.name}</Text>
+                {/* Text will be underlined and blue, and when clicked, it will open the map app */}
+                <Text style={styles.text}>{church.formatted_address}</Text>
+                <TouchableOpacity
+                    style={styles.directions}
+                    onPress={() => {
+                        openMaps();
+                    }}
+                >
+                    <Text style={styles.directionsText}>Get Directions</Text>
+                    <MaterialIcons name="directions" size={30} color="black" />
+                </TouchableOpacity>
+            </View>
         </View>
     );
 }
@@ -151,7 +153,7 @@ const styles = StyleSheet.create({
         flex: 1,
         backgroundColor: "#0A0B14",
         alignItems: "center",
-        justifyContent: "center",
+        justifyContent: "flex-start",
         // gap: '50%',
         paddingHorizontal: "5%",
     },

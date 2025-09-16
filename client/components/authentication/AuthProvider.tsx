@@ -15,12 +15,12 @@ interface User extends SupabaseUser {
     name?: string;
     bio?: string;
     private?: boolean;
-    favorites?: string[];
+    favorites?: number[];
     church_id?: string;
 }
 
 export interface Church {
-    id: string;
+    id: number;
     lat: number;
     lng: number;
     name: string;
@@ -81,7 +81,7 @@ export const AuthProvider = ({ children }: React.PropsWithChildren<{}>) => {
                 return;
             }
             if (session) {
-                console.log("setting session in layout to:", session);
+                // console.log("setting session in layout to:", session);
                 // also concatenate the user data in the users table
                 const { data: userdata, error: usererror } = await supabase
                     .from("users")
@@ -102,7 +102,7 @@ export const AuthProvider = ({ children }: React.PropsWithChildren<{}>) => {
         } = supabase.auth.onAuthStateChange(async (_event, session) => {
             try {
                 if (session) {
-                    console.log("setting session in auth state change to:", session);
+                    // console.log("setting session in auth state change to:", session);
                     // also concatenate the user data in the users table
                     const { data: userdata, error: usererror } = await supabase
                         .from("users")

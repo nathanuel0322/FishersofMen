@@ -83,13 +83,13 @@ function Routes() {
 
     // console.log("session in protected routes:", session);
     // Redirect unauthenticated users to /email-login
-    // if (!session || !session.user) return <Redirect href="/email-login" />;
+    if (!session || !session.user) return <Redirect href="/email-login" />;
 
     // Render app content for authenticated users
     // return <Slot />;
 
     return (
-        <Stack>
+        <Stack initialRouteName={session ? "(tabs)" : "email-login"}>
             <Stack.Protected guard={!!session}>
                 <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
             </Stack.Protected>

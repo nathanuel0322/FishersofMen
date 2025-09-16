@@ -54,12 +54,10 @@ export default function ProfileMain() {
 
             if (!user) return;
 
+            const existingUrl = folder === "profilepic" ? user.imgurl : user.coverurl;
+
             // console.log("manipResult: " + manipResult.base64);
-            const uploadUrl = await uploadFileToBackblaze(
-                result,
-                folder,
-                folder === "profilepic" ? user.imgurl : user.coverurl
-            );
+            const uploadUrl = await uploadFileToBackblaze(result, folder, !!existingUrl);
             console.log("uploadUrl: " + uploadUrl);
             if (folder === "headers") setCover(uploadUrl);
             else setPFP(uploadUrl);

@@ -1,0 +1,2 @@
+- Need to show alternate page when user goes to Feed without being assigned to a church.
+- Replace SafeAreaView: SafeAreaView has been deprecated and will be removed in a future release. Please use 'react-native-safe-area-context' instead. See https://github.com/th3rdwave/react-native-safe-area-context
