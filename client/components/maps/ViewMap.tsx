@@ -8,29 +8,49 @@ import {
     StyleSheet,
     useWindowDimensions,
     Dimensions,
+    ActivityIndicator,
+    FlatList,
 } from "react-native";
 import MapView, { Marker } from "react-native-maps";
 import CurrentLocationIcon from "../../assets/icons/currentlocation.svg";
 import { FontAwesome } from "@expo/vector-icons";
-import { AuthContext } from "../authentication/AuthProvider";
+import { AuthContext, Church } from "../authentication/AuthProvider";
 import * as Location from "expo-location";
 import { colorSet } from "../GlobalStyles";
+import { router } from "expo-router/build/exports";
+import { supabase } from "@/supabase";
+import { toastError } from "../GlobalFunctions";
 
-const { width, height } = Dimensions.get("window");
-
-const CARD_HEIGHT = height / 14;
-const CARD_WIDTH = height / 3 - 50;
-
-export default function ViewMap({ navigation, mapView, scrollRef, onMarkerandCardPress }) {
+export default function ViewMap({
+    mapView,
+    scrollRef,
+    onMarkerandCardPress,
+}: {
+    mapView: React.RefObject<MapView | null>;
+    scrollRef: React.RefObject<FlatList<any> | null>;
+    onMarkerandCardPress: (marker: Church, index: number) => void;
+}) {
     const [start, setStart] = useState(0); // start index for slicing
     const [end, setEnd] = useState(10); // end index for slicing
     const { location, setLocation, churches, user, setUser } = useContext(AuthContext);
     const { height, width } = useWindowDimensions();
     const indexRef = useRef(0);
     const animation = useRef(new Animated.Value(0));
-    const regionTimeout = useRef(null);
-    let curlat = location ? location.coords.latitude : 40.73061;
-    let curlong = location ? location.coords.longitude : -73.935242;
+    const regionTimeout = useRef<NodeJS.Timeout | null>(null);
+    const [curlat, setCurlat] = useState(40.73061);
+    const [curlong, setCurlong] = useState(-73.935242);
+
+    const CARD_HEIGHT = height / 14;
+    const CARD_WIDTH = height / 3 - 50;
+
+    // console.log("churches in ViewMap:", churches);
+
+    useEffect(() => {
+        if (location) {
+            setCurlat(location.latitude);
+            setCurlong(location.longitude);
+        }
+    }, [location]);
 
     const mapStyle = [
         {
@@ -265,9 +285,9 @@ export default function ViewMap({ navigation, mapView, scrollRef, onMarkerandCar
             return;
         }
         const { coords } = await Location.getCurrentPositionAsync({});
-        curlat = coords.latitude;
-        curlong = coords.longitude;
-        setLocation({ coords });
+        setCurlat(coords.latitude);
+        setCurlong(coords.longitude);
+        setLocation({ latitude: coords.latitude, longitude: coords.longitude });
         currentLocAnimate();
     };
 
@@ -285,7 +305,7 @@ export default function ViewMap({ navigation, mapView, scrollRef, onMarkerandCar
                 index = 0;
             }
 
-            clearTimeout(regionTimeout.current);
+            if (regionTimeout.current) clearTimeout(regionTimeout.current);
             regionTimeout.current = setTimeout(() => {
                 if (indexRef.current !== index) {
                     indexRef.current = index;
@@ -294,8 +314,8 @@ export default function ViewMap({ navigation, mapView, scrollRef, onMarkerandCar
                         {
                             latitude: churches[index].lat,
                             longitude: churches[index].lng,
-                            latitudeDelta: region.latitudeDelta,
-                            longitudeDelta: region.longitudeDelta,
+                            latitudeDelta: 0.004757,
+                            longitudeDelta: 0.006866,
                         },
                         350
                     );
@@ -306,9 +326,23 @@ export default function ViewMap({ navigation, mapView, scrollRef, onMarkerandCar
         return () => {
             // Clean-up logic here (equivalent to componentWillUnmount)
             animation.current.removeListener(animatedListener);
-            clearTimeout(regionTimeout.current);
+            if (regionTimeout.current) clearTimeout(regionTimeout.current);
         };
     }, []);
+
+    if (!user)
+        return (
+            <View
+                style={{
+                    flex: 1,
+                    justifyContent: "center",
+                    alignItems: "center",
+                    backgroundColor: colorSet.primary1,
+                }}
+            >
+                <ActivityIndicator size="large" />
+            </View>
+        );
 
     return (
         <View>
@@ -321,7 +355,7 @@ export default function ViewMap({ navigation, mapView, scrollRef, onMarkerandCar
                     height: width * 0.133333333,
                     width: width * 0.133333333,
                     borderRadius: 999,
-                    backgroundColor: GlobalStyles.colorSet.neutral12,
+                    backgroundColor: colorSet.neutral12,
                     justifyContent: "center",
                     alignItems: "center",
                     zIndex: 999,
@@ -358,8 +392,8 @@ export default function ViewMap({ navigation, mapView, scrollRef, onMarkerandCar
                     <Image
                         source={require("../../assets/icons/location.png")}
                         style={{
-                            height: width * 0.17,
-                            width: width * 0.17,
+                            height: width * 0.09,
+                            width: width * 0.09,
                         }}
                     />
                 </Marker>
@@ -367,20 +401,22 @@ export default function ViewMap({ navigation, mapView, scrollRef, onMarkerandCar
                     <Marker
                         key={index}
                         coordinate={{ latitude: marker.lat, longitude: marker.lng }}
-                        anchor={{ x: 0.5, y: 0.5 }}
+                        anchor={{ x: 0.5, y: 1 }}
                         onPress={() => onMarkerandCardPress(marker, index)}
                     >
                         <Animated.View style={styles.markerWrap}>
-                            <Animated.Image
-                                // if photo reference is undefined, use church icon
-                                source={{
-                                    uri: marker.photo_reference
-                                        ? `https://maps.googleapis.com/maps/api/place/photo?maxwidth=400&photoreference=${marker.photo_reference}&key=${process.env.EXPO_PUBLIC_API_GOOGLE_API_KEY}`
-                                        : "https://maps.gstatic.com/mapfiles/place_api/icons/v1/png_71/worship_general-71.png",
-                                }}
-                                style={styles.marker}
-                                resizeMode="cover"
-                            />
+                            <View style={styles.markerInnerCircle}>
+                                <Animated.Image
+                                    source={{
+                                        uri: marker.photo_name
+                                            ? `https://places.googleapis.com/v1/${marker.photo_name}/media?maxWidthPx=400&key=${process.env.EXPO_PUBLIC_API_GOOGLE_API_KEY}`
+                                            : "https://maps.gstatic.com/mapfiles/place_api/icons/v1/png_71/worship_general-71.png",
+                                    }}
+                                    style={styles.markerImage}
+                                    resizeMode={marker.photo_name ? "cover" : "contain"}
+                                    resizeMethod={"resize"}
+                                />
+                            </View>
                         </Animated.View>
                     </Marker>
                 ))}
@@ -402,9 +438,9 @@ export default function ViewMap({ navigation, mapView, scrollRef, onMarkerandCar
                         setStart((prevStart) => prevStart - 10);
                     }
                 }}
-                initialScrollIndex={1}
+                initialScrollIndex={churches.length > 0 ? 0 : 1}
                 onScrollToIndexFailed={(info) => {
-                    scrollRef.current.scrollToOffset({ offset: info.averageItemLength * info.index, animated: true });
+                    scrollRef.current?.scrollToOffset({ offset: info.averageItemLength * info.index, animated: true });
                     setTimeout(() => {
                         if (churches.length !== 0 && scrollRef.current !== null) {
                             scrollRef.current.scrollToIndex({ index: info.index, animated: true });
@@ -415,67 +451,80 @@ export default function ViewMap({ navigation, mapView, scrollRef, onMarkerandCar
                 scrollEventThrottle={1}
                 showsHorizontalScrollIndicator={false}
                 snapToInterval={CARD_WIDTH}
+                snapToAlignment="center"
                 style={styles.scrollView}
-                contentContainerStyle={styles.endPadding}
+                contentContainerStyle={{
+                    paddingLeft: (width - CARD_WIDTH * 1.2) / 2,
+                    paddingRight: (width - CARD_WIDTH * 1.2) / 2,
+                }}
                 data={churches}
-                keyExtractor={(item, index) => String(index)}
-                renderItem={({ item: marker, index }) => (
-                    <TouchableOpacity style={styles.card} onPress={() => onMarkerandCardPress(marker, index)}>
-                        {/* if photo reference is undefined, use icon, which is a square, so also alter styles */}
-                        <Image
-                            source={{
-                                uri: marker.photo_reference
-                                    ? `https://maps.googleapis.com/maps/api/place/photo?maxwidth=400&photoreference=${marker.photo_reference}&key=${process.env.EXPO_PUBLIC_API_GOOGLE_API_KEY}`
-                                    : "https://maps.gstatic.com/mapfiles/place_api/icons/v1/png_71/worship_general-71.png",
-                            }}
-                            style={
-                                marker.photo_reference
-                                    ? styles.cardImage
-                                    : [
-                                          styles.cardImage,
-                                          { borderRadius: 70, width: 40, height: 40, flex: 1, marginLeft: "2%" },
-                                      ]
-                            }
-                            resizeMode="cover"
-                        />
-                        <View style={styles.textContent}>
-                            <Text numberOfLines={1} style={styles.cardtitle}>
-                                {marker.name}
-                            </Text>
-                            <Text numberOfLines={1} style={styles.cardAddress}>
-                                {marker.formatted_address}
-                            </Text>
-                        </View>
-                        <FontAwesome.Button
-                            style={{
-                                flex: 1,
-                                justifyContent: "center",
-                                alignItems: "center",
-                                textAlign: "center",
-                                marginRight: 0,
-                            }}
-                            name="arrow-right"
-                            size={25}
-                            backgroundColor={GlobalStyles.colorSet.primary1}
-                            color={"white"}
-                            iconStyle={{ marginLeft: 4, marginRight: 4 }}
-                            onPress={async () => {
-                                // update user.favorites with recents before navigating to church details
-                                const { data, error } = await supabase
-                                    .from("users")
-                                    .select("favorites")
-                                    .eq("email", user.email)
-                                    .single();
-                                if (error) console.log("error:", error);
-                                else {
-                                    console.log("data.favorites:", data.favorites);
-                                    setUser({ ...user, favorites: data.favorites });
+                keyExtractor={(item) => item.id}
+                renderItem={({ item: marker, index }) => {
+                    // console.log("Rendering marker:", marker);
+                    return (
+                        <TouchableOpacity
+                            style={{ ...styles.card, height: CARD_HEIGHT, width: CARD_WIDTH * 1.2 }}
+                            onPress={() => onMarkerandCardPress(marker, index)}
+                        >
+                            {/* if photo reference is undefined, use icon, which is a square, so also alter styles */}
+                            <Image
+                                source={{
+                                    uri: marker.photo_name
+                                        ? `https://places.googleapis.com/v1/${marker.photo_name}/media?maxWidthPx=400&key=${process.env.EXPO_PUBLIC_API_GOOGLE_API_KEY}`
+                                        : "https://maps.gstatic.com/mapfiles/place_api/icons/v1/png_71/worship_general-71.png",
+                                }}
+                                style={
+                                    marker.photo_name
+                                        ? styles.cardImage
+                                        : [
+                                              styles.cardImage,
+                                              { borderRadius: 70, width: 40, height: 40, flex: 1, marginLeft: "2%" },
+                                          ]
                                 }
-                                navigation.navigate("ChurchDetails", { church: marker });
-                            }}
-                        />
-                    </TouchableOpacity>
-                )}
+                                resizeMode="cover"
+                            />
+                            <View style={styles.textContent}>
+                                <Text numberOfLines={1} style={styles.cardtitle}>
+                                    {marker.name}
+                                </Text>
+                                <Text numberOfLines={1} style={styles.cardAddress}>
+                                    {marker.formatted_address}
+                                </Text>
+                            </View>
+                            <FontAwesome.Button
+                                style={{
+                                    flex: 1,
+                                    justifyContent: "center",
+                                    alignItems: "center",
+                                    textAlign: "center",
+                                    marginRight: 0,
+                                }}
+                                name="arrow-right"
+                                size={25}
+                                backgroundColor={colorSet.primary1}
+                                color={"white"}
+                                iconStyle={{ marginLeft: 4, marginRight: 4 }}
+                                onPress={async () => {
+                                    // update user.favorites with recents before navigating to church details
+                                    const { data, error } = await supabase
+                                        .from("users")
+                                        .select("favorites")
+                                        .eq("email", user.email)
+                                        .single();
+                                    if (error) console.log("error:", error);
+                                    else {
+                                        console.log("data.favorites:", data.favorites);
+                                        setUser({ ...user, favorites: data.favorites });
+                                    }
+                                    router.push({
+                                        pathname: "/(tabs)/church-details",
+                                        params: { churchId: marker.id },
+                                    });
+                                }}
+                            />
+                        </TouchableOpacity>
+                    );
+                }}
             />
         </View>
     );
@@ -484,9 +533,12 @@ export default function ViewMap({ navigation, mapView, scrollRef, onMarkerandCar
 const styles = StyleSheet.create({
     scrollView: {
         position: "absolute",
-        bottom: 30,
+        bottom: "12.5%",
         left: 0,
         right: 0,
+        width: "100%",
+        // backgroundColor: colorSet.primary1,
+        // zIndex: 999,
         paddingVertical: 10,
     },
     cardImage: {
@@ -496,9 +548,6 @@ const styles = StyleSheet.create({
         alignSelf: "center",
         borderRadius: 12,
     },
-    endPadding: {
-        paddingRight: width - CARD_WIDTH,
-    },
     card: {
         padding: 10,
         elevation: 2,
@@ -507,9 +556,7 @@ const styles = StyleSheet.create({
         shadowColor: "#000",
         shadowRadius: 5,
         shadowOpacity: 0.3,
-        shadowOffset: { x: 2, y: -2 },
-        height: CARD_HEIGHT,
-        width: CARD_WIDTH * 1.2,
+        shadowOffset: { width: 2, height: -2 },
         overflow: "hidden",
         borderRadius: 12,
         flex: 1,
@@ -536,11 +583,9 @@ const styles = StyleSheet.create({
     markerWrap: {
         alignItems: "center",
         justifyContent: "center",
-        left: -1.8,
-        top: -1.8,
-        width: 50,
-        height: 50,
-        shadowColor: GlobalStyles.colorSet.neutral11,
+        width: 40,
+        height: 40,
+        shadowColor: colorSet.neutral11,
         shadowOpacity: 0.8,
         shadowRadius: 2,
         shadowOffset: {
@@ -549,9 +594,20 @@ const styles = StyleSheet.create({
         },
         backgroundColor: "transparent",
     },
-    marker: {
-        width: 40,
-        height: 40,
-        borderRadius: 70,
+    markerInnerCircle: {
+        width: 34,
+        height: 34,
+        borderRadius: 17,
+        backgroundColor: "#fff",
+        borderWidth: 2,
+        borderColor: "#fff",
+        alignItems: "center",
+        justifyContent: "center",
+    },
+    markerImage: {
+        width: 28,
+        height: 28,
+        borderRadius: 14,
+        overflow: "hidden",
     },
 });

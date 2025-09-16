@@ -5,6 +5,7 @@ import Rusha from "rusha";
 import Toast from "react-native-toast-message";
 import { NavigationProp, NavigationState } from "@react-navigation/native";
 import { colorSet } from "./GlobalStyles";
+import * as ImagePicker from "expo-image-picker";
 
 let toast: typeof import("react-hot-toast").toast;
 
@@ -20,12 +21,12 @@ export const hideNavBar = (
     }
 ) => navigation.setOptions({ tabBarStyle: { display: "none" } });
 
-export async function showNavBar(
+export const showNavBar = (
     navigation: Omit<NavigationProp<ReactNavigation.RootParamList>, "getState"> & {
         getState(): NavigationState | undefined;
     },
     screen_width: number
-) {
+) => {
     navigation.setOptions({
         tabBarStyle: {
             display: "flex",
@@ -47,18 +48,22 @@ export async function showNavBar(
             opacity: 1,
         },
     });
-}
+};
 
 // const uploadUrl = await uploadFileToBackblaze(
 //     base64String,
 //     folder,
 //     folder === "profilepic" ? user.imgurl : user.coverurl
 // );
-export const uploadFileToBackblaze = async (imgres, location, replace) => {
+export const uploadFileToBackblaze = async (
+    result: ImagePicker.ImagePickerResult,
+    location: string,
+    replace: boolean
+) => {
     try {
         console.log("replace:", replace);
         // Convert the image data from Base64 to binary
-        const binaryImage = Buffer.from(imgres, "base64");
+        const binaryImage = Buffer.from(result.assets![0].base64 as string, "base64");
 
         // Get the SHA-1 digest of the binary image data
         const digest = Rusha.createHash().update(binaryImage).digest("hex");
@@ -207,3 +212,7 @@ export function toastError(message: string) {
     if (Platform.OS === "web") toast.error(message, errorStyle);
     else Toast.show({ type: "error", text1: message });
 }
+
+export const prettyPrint = (obj: any) => {
+    console.log(JSON.stringify(obj, null, 2));
+};

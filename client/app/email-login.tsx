@@ -1,11 +1,13 @@
 import { useState } from "react";
 import { View, Text, TouchableOpacity, Image, StyleSheet, KeyboardAvoidingView, Platform } from "react-native";
-import FormButton from "../components/global/FormButton.jsx";
-import { supabase } from "../supabase.js";
-import { toastError, toastSuccess } from "../components/GlobalFunctions.js";
-import FormInput from "../components/FormInput.js";
+import { router } from "expo-router";
+import FormInput from "../components/FormInput.tsx";
+import { colorSet } from "../components/GlobalStyles.ts";
+import { supabase } from "../supabase.ts";
+import FormButton from "@/components/FormButton.tsx";
+import { toastError } from "@/components/GlobalFunctions.ts";
 
-const LoginScreen = ({ navigation }) => {
+const LoginScreen = () => {
     const [email, setEmail] = useState("");
     const [password, setPassword] = useState("");
 
@@ -37,12 +39,27 @@ const LoginScreen = ({ navigation }) => {
                         toastError("Please enter all fields.");
                         return;
                     }
-                    const { data, error } = await supabase.auth.signInWithPassword({ email, password });
-                    if (res.error) toastError(res.error.message);
-                    else toastSuccess("Signed in successfully!");
+                    const { error } = await supabase.auth.signInWithPassword({ email, password });
+                    if (error) {
+                        // quickly check to see if email exists in users table
+                        const { data: userdata, error: usererror } = await supabase
+                            .from("users")
+                            .select("email")
+                            .eq("email", email);
+                        if (usererror) {
+                            console.error("Error fetching user data:", usererror);
+                            toastError("Error signing in, please try again later.");
+                            return;
+                        }
+                        if (userdata.length !== 0) toastError("Invalid login credentials!");
+                        else toastError("No user with that email exists.");
+                        return;
+                    }
+                    console.log("Signed in!");
+                    // Proceed with the normal flow
+                    router.replace("/(tabs)");
                 }}
             />
-
             {/* <TouchableOpacity style={styles.forgotButton} onPress={async() => {
         if (email === "") {
           Alert.alert("Please enter your email address.")
@@ -60,8 +77,8 @@ const LoginScreen = ({ navigation }) => {
         <Text style={[styles.navButtonText, {color: GlobalStyles.colorSet.accent1}]}>Forgot Password?</Text>
       </TouchableOpacity> */}
 
-            <TouchableOpacity style={styles.forgotButton} onPress={() => navigation.navigate("Signup")}>
-                <Text style={[styles.navButtonText, { color: GlobalStyles.colorSet.accent1 }]}>
+            <TouchableOpacity style={styles.forgotButton} onPress={() => router.replace("/email-signup")}>
+                <Text style={[styles.navButtonText, { color: colorSet.accent1 }]}>
                     Don't have an account? Create here
                 </Text>
             </TouchableOpacity>

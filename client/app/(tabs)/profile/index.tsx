@@ -16,21 +16,23 @@ import { manipulateAsync } from "expo-image-manipulator";
 import BottomSheet from "@gorhom/bottom-sheet";
 import * as FileSystem from "expo-file-system";
 import { Ionicons } from "@expo/vector-icons";
-import Sepline from "../assets/icons/sepline.svg";
-import UploadIcon from "../assets/icons/uploadicon.svg";
-import SettingsIcon from "../assets/icons/settingsicon.svg";
-import LogoutIcon from "../assets/icons/logouticon.svg";
-import { AuthContext } from "../../../components/authentication/AuthProvider.js";
-import { hideNavBar, showNavBar, uploadFileToBackblaze } from "../../../components/GlobalFunctions.js";
-import { colorSet } from "../../../components/GlobalStyles.js";
+import Sepline from "../../../assets/icons/sepline.svg";
+import UploadIcon from "../../../assets/icons/uploadicon.svg";
+import SettingsIcon from "../../../assets/icons/settingsicon.svg";
+import LogoutIcon from "../../../assets/icons/logouticon.svg";
+import { router, useFocusEffect, useNavigation } from "expo-router";
+import { AuthContext } from "../../../components/authentication/AuthProvider";
+import { hideNavBar, showNavBar, uploadFileToBackblaze } from "../../../components/GlobalFunctions";
+import { colorSet } from "../../../components/GlobalStyles";
 
-export default function ProfileMain({ navigation }) {
+export default function ProfileMain() {
     const { logout, user } = useContext(AuthContext);
     const [uploadingcover, setUploadingCover] = useState(false);
     const [uploadingpfp, setUploadingPFP] = useState(false);
     const [cover, setCover] = useState<string | null>(user?.coverurl ? user.coverurl : null);
     const [pfp, setPFP] = useState(user?.imgurl ? user?.imgurl : null);
     const { height, width } = useWindowDimensions();
+    const navigation = useNavigation();
 
     console.log("pfp: " + pfp);
 
@@ -38,45 +40,29 @@ export default function ProfileMain({ navigation }) {
     const snapPoints = useMemo(() => [0.1, "20%"], []);
 
     const pickImage = async (folder: string) => {
-        let pickerResult = await ImagePicker.launchImageLibraryAsync({ quality: 0.5, base64: true });
+        let result = await ImagePicker.launchImageLibraryAsync({ quality: 0.5, base64: true });
         // console.log("pickerResult: " + pickerResult.assets[0].base64);
-        if (!pickerResult.canceled) {
-            const file = pickerResult.assets[0];
-            handleImagePicked(file, folder);
+        if (!result.canceled) {
+            handleImagePicked(result, folder);
         }
     };
 
-    const handleImagePicked = async (pickerResult, folder) => {
+    const handleImagePicked = async (result: ImagePicker.ImagePickerResult, folder: string) => {
         try {
             if (folder === "headers") setUploadingCover(true);
             else setUploadingPFP(true);
 
             if (!user) return;
 
-            if (!pickerResult.canceled) {
-                const width = pickerResult.width;
-                const height = pickerResult.height;
-                const manipResult = await manipulateAsync(
-                    pickerResult.uri,
-                    // [{crop: {width: width, height: height / 5, originX: 0, originY: height / 2}}],
-                    [{ resize: { width: folder === "profilepic" ? width * 0.266666667 : width } }],
-                    { compress: 0.5 }
-                );
-
-                // Read the image file from the local file system and convert it to a base64 string
-                const base64String = await FileSystem.readAsStringAsync(manipResult.uri, {
-                    encoding: FileSystem.EncodingType.Base64,
-                });
-                // console.log("manipResult: " + manipResult.base64);
-                const uploadUrl = await uploadFileToBackblaze(
-                    base64String,
-                    folder,
-                    folder === "profilepic" ? user.imgurl : user.coverurl
-                );
-                console.log("uploadUrl: " + uploadUrl);
-                if (folder === "headers") setCover(uploadUrl);
-                else setPFP(uploadUrl);
-            }
+            // console.log("manipResult: " + manipResult.base64);
+            const uploadUrl = await uploadFileToBackblaze(
+                result,
+                folder,
+                folder === "profilepic" ? user.imgurl : user.coverurl
+            );
+            console.log("uploadUrl: " + uploadUrl);
+            if (folder === "headers") setCover(uploadUrl);
+            else setPFP(uploadUrl);
         } catch (e) {
             console.log(e);
             alert("Upload failed, sorry :(");
@@ -86,14 +72,11 @@ export default function ProfileMain({ navigation }) {
         }
     };
 
-    useEffect(() => {
-        const unsubscribe = navigation.addListener("focus", () => {
+    useFocusEffect(
+        useCallback(() => {
             showNavBar(navigation, width);
-        });
-
-        return unsubscribe;
-    }, [navigation]);
-
+        }, [width])
+    );
     return (
         <View style={{ flex: 1, backgroundColor: colorSet.primary1 }}>
             <ScrollView style={{ width: width, flexDirection: "column", minHeight: height }}>
@@ -355,7 +338,7 @@ export default function ProfileMain({ navigation }) {
                 snapPoints={snapPoints}
                 onAnimate={useCallback(
                     (fromIndex: number) => {
-                        if (fromIndex === 1 && navigation.getState().index === 0) showNavBar(navigation, width);
+                        if (fromIndex === 1 && navigation.getState()?.index === 0) showNavBar(navigation, width);
                     },
                     [navigation, width]
                 )}
@@ -367,12 +350,12 @@ export default function ProfileMain({ navigation }) {
                 <View style={{ flex: 1, alignItems: "flex-start", marginLeft: 27 }}>
                     <Pressable
                         style={profilestyles.bottomsheetpressables}
-                        onPress={() => [
-                            console.log("Settings pressed"),
-                            navigation.navigate("SettingsStack"),
-                            bottomSheetRef.current?.close(),
-                            navigation.getParent()?.setOptions({ tabBarStyle: { display: "none" } }),
-                        ]}
+                        onPress={() => {
+                            console.log("Settings pressed");
+                            router.push("/(tabs)/profile/settings");
+                            bottomSheetRef.current?.close();
+                            hideNavBar(navigation);
+                        }}
                     >
                         <SettingsIcon />
                         <Text style={profilestyles.bottomsheetpressablestext}>Settings</Text>

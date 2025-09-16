@@ -14,6 +14,18 @@ interface User extends SupabaseUser {
     following?: string[];
     name?: string;
     bio?: string;
+    private?: boolean;
+    favorites?: string[];
+    church_id?: string;
+}
+
+export interface Church {
+    id: string;
+    lat: number;
+    lng: number;
+    name: string;
+    photo_name: string;
+    formatted_address: string;
 }
 
 interface AuthContextType {
@@ -23,8 +35,10 @@ interface AuthContextType {
     setUsername: React.Dispatch<React.SetStateAction<string>>;
     location: { latitude: number; longitude: number } | null;
     setLocation: React.Dispatch<React.SetStateAction<{ latitude: number; longitude: number } | null>>;
-    churches: any[];
-    setChurches: React.Dispatch<React.SetStateAction<any[]>>;
+    churches: Church[];
+    setChurches: React.Dispatch<React.SetStateAction<Church[]>>;
+    session: Session | undefined;
+    setSession: React.Dispatch<React.SetStateAction<Session | undefined>>;
     loading: boolean;
     setLoading: React.Dispatch<React.SetStateAction<boolean>>;
     logout: () => Promise<void>;
@@ -41,6 +55,8 @@ export const AuthContext = createContext<AuthContextType>({
     setLoading: () => {},
     churches: [],
     setChurches: () => {},
+    session: undefined,
+    setSession: () => {},
     logout: async () => {},
 });
 
@@ -48,7 +64,7 @@ export const AuthProvider = ({ children }: React.PropsWithChildren<{}>) => {
     const [user, setUser] = useState<User | undefined | null>(null);
     const [username, setUsername] = useState("");
     const [location, setLocation] = useState<{ latitude: number; longitude: number } | null>(null);
-    const [churches, setChurches] = useState([]);
+    const [churches, setChurches] = useState<Church[]>([]);
     const { width } = useWindowDimensions();
     const [loading, setLoading] = useState(true);
     const [session, setSession] = useState<Session | undefined>(undefined);
@@ -66,7 +82,6 @@ export const AuthProvider = ({ children }: React.PropsWithChildren<{}>) => {
             }
             if (session) {
                 console.log("setting session in layout to:", session);
-                setSession(session);
                 // also concatenate the user data in the users table
                 const { data: userdata, error: usererror } = await supabase
                     .from("users")
@@ -75,11 +90,11 @@ export const AuthProvider = ({ children }: React.PropsWithChildren<{}>) => {
                     .single();
                 if (usererror) console.error("Error fetching user data in getSession:", usererror);
                 setUser({ ...session.user, ...(userdata && userdata) });
-                setLoading(false);
+                setSession(session);
             } else {
                 console.log("session false and setting loading to false");
-                setLoading(false);
             }
+            setLoading(false);
         })();
 
         const {
@@ -88,7 +103,6 @@ export const AuthProvider = ({ children }: React.PropsWithChildren<{}>) => {
             try {
                 if (session) {
                     console.log("setting session in auth state change to:", session);
-                    setSession(session);
                     // also concatenate the user data in the users table
                     const { data: userdata, error: usererror } = await supabase
                         .from("users")
@@ -97,8 +111,10 @@ export const AuthProvider = ({ children }: React.PropsWithChildren<{}>) => {
                         .single();
                     if (usererror) console.error("Error fetching user data in onAuthStateChange:", usererror);
                     setUser({ ...session.user, ...(userdata && userdata) });
+                    setSession(session);
                     // router.replace("/(tabs)");
                 } else {
+                    console.log("no session in auth state change");
                     setUser(undefined);
                     setLoading(false);
                 }
@@ -108,7 +124,9 @@ export const AuthProvider = ({ children }: React.PropsWithChildren<{}>) => {
             }
         });
 
-        return () => subscription.unsubscribe();
+        return () => {
+            subscription.unsubscribe();
+        };
     }, []);
 
     return (
@@ -124,6 +142,8 @@ export const AuthProvider = ({ children }: React.PropsWithChildren<{}>) => {
                 setLoading,
                 churches,
                 setChurches,
+                session,
+                setSession,
                 logout: async () => {
                     await supabase.auth.signOut().then(async (val) => {
                         if (val.error) {

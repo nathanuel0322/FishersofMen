@@ -1,13 +1,13 @@
 import { useContext, useState } from "react";
 import { Text, TouchableOpacity, Image, StyleSheet, KeyboardAvoidingView, Platform } from "react-native";
-import FormInput from "../components/FormInput.jsx";
-import FormButton from "../components/global/FormButton.jsx";
-import { toastError, toastSuccess } from "../components/GlobalFunctions.js";
-import { AuthContext } from "../components/authentication/AuthProvider.js";
-import { supabase } from "../supabase.js";
-import { colorSet } from "../components/GlobalStyles.js";
+import { router } from "expo-router";
+import FormInput from "@/components/FormInput";
+import FormButton from "@/components/FormButton";
+import { supabase } from "@/supabase";
+import { toastError, toastSuccess } from "@/components/GlobalFunctions";
+import { colorSet } from "@/components/GlobalStyles";
 
-const SignupScreen = ({ navigation }) => {
+const SignupScreen = () => {
     const [email, setEmail] = useState("");
     const [username, setUsername] = useState("");
     const [password, setPassword] = useState("");
@@ -17,10 +17,9 @@ const SignupScreen = ({ navigation }) => {
         <KeyboardAvoidingView style={styles.container} behavior={Platform.OS === "ios" ? "padding" : "height"}>
             <Image source={require("../assets/images/mainicon.jpeg")} style={styles.image} />
             <Text style={styles.text}>Create an Account</Text>
-
             <FormInput
                 labelValue={email}
-                onChangeText={(userEmail) => setEmail(userEmail)}
+                onChangeText={(userEmail: string) => setEmail(userEmail)}
                 placeholderText="Email"
                 iconType="user"
                 keyboardType="email-address"
@@ -29,23 +28,23 @@ const SignupScreen = ({ navigation }) => {
             />
             <FormInput
                 labelValue={username}
-                onChangeText={(userName) => setUsername(userName)}
+                onChangeText={(userName: string) => setUsername(userName)}
                 placeholderText="Username"
                 iconType="user"
                 autoCapitalize="none"
                 autoCorrect={false}
             />
             <FormInput
-                labelValue={password}
-                onChangeText={(userPassword) => setPassword(userPassword)}
-                placeholderText="Password"
-                iconType="lock"
-                secureTextEntry={true}
+                labelValue={username}
+                onChangeText={(userName: string) => setUsername(userName)}
+                placeholderText="Username"
+                iconType="user"
+                secureTextEntry={false}
             />
 
             <FormInput
                 labelValue={confirmPassword}
-                onChangeText={(userPassword) => setConfirmPassword(userPassword)}
+                onChangeText={(userPassword: string) => setConfirmPassword(userPassword)}
                 placeholderText="Confirm Password"
                 iconType="lock"
                 secureTextEntry={true}
@@ -75,7 +74,7 @@ const SignupScreen = ({ navigation }) => {
                     }
                 }}
             />
-            <TouchableOpacity style={styles.navButton} onPress={() => navigation.navigate("Login")}>
+            <TouchableOpacity style={styles.navButton} onPress={() => router.replace("/email-login")}>
                 <Text style={styles.navButtonText}>Have an account? Sign In</Text>
             </TouchableOpacity>
         </KeyboardAvoidingView>

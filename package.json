@@ -1,0 +1,18 @@
+{
+    "name": "fishersofmen",
+    "version": "1.0.0",
+    "main": "index.js",
+    "scripts": {
+        "test": "echo \"Error: no test specified\" && exit 1",
+        "start": "concurrently \"npm run start:client\" \"npm run start:server\"",
+        "start:web": "concurrently \"cd client && npx expo start --web\" \"npm run start:server\"",
+        "start:client": "cd client && npm run ios",
+        "start:server": "cd server && npm run dev"
+    },
+    "author": "Nathanuel Dixon",
+    "license": "ISC",
+    "description": "",
+    "devDependencies": {
+        "typescript": "^5.7.2"
+    }
+}

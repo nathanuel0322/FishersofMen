@@ -1,0 +1,14 @@
+{
+    "extends": "expo/tsconfig.base",
+    "compilerOptions": {
+        "allowImportingTsExtensions": true,
+        "noEmit": true,
+        "forceConsistentCasingInFileNames": true,
+        "strict": true,
+        "module": "ESNext",
+        "paths": {
+            "@/*": ["./*"]
+        }
+    },
+    "include": ["**/*.ts", "**/*.tsx", "env.d.ts", "nativewind-env.d.ts"]
+}
