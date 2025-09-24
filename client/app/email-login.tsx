@@ -57,7 +57,7 @@ const LoginScreen = () => {
                     }
                     console.log("Signed in!");
                     // Proceed with the normal flow
-                    router.replace("/(tabs)");
+                    // router.replace("/(tabs)");
                 }}
             />
             {/* <TouchableOpacity style={styles.forgotButton} onPress={async() => {

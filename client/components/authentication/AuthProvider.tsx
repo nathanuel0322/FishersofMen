@@ -1,4 +1,4 @@
-import React, { createContext, useEffect, useState } from "react";
+import React, { createContext, useEffect, useRef, useState } from "react";
 import * as Location from "expo-location";
 import { Alert, useWindowDimensions } from "react-native";
 import { supabase } from "../../supabase";
@@ -68,66 +68,85 @@ export const AuthProvider = ({ children }: React.PropsWithChildren<{}>) => {
     const { width } = useWindowDimensions();
     const [loading, setLoading] = useState(true);
     const [session, setSession] = useState<Session | undefined>(undefined);
+    // const didRun = useRef(false);
+
+    // console.log("AuthProvider mounted");
+
+    // useEffect(() => {
+    //     console.log("AuthProvider effect ran");
+    // }, []);
 
     useEffect(() => {
         (async () => {
-            const {
-                data: { session },
-                error: sessionerror,
-            } = await supabase.auth.getSession();
-            if (sessionerror) {
-                console.error("Error getting session:", sessionerror);
-                toastError("Error fetching session, please try again later");
-                return;
+            // if (didRun.current) return;
+            // didRun.current = true;
+            try {
+                const {
+                    data: { session: fetched_session },
+                    error: sessionerror,
+                } = await supabase.auth.getSession();
+                if (sessionerror) {
+                    console.error("Error getting session:", sessionerror);
+                    toastError("Error fetching session, please try again later");
+                    setLoading(false);
+                    return;
+                }
+                if (fetched_session) {
+                    // console.log("setting session in layout to:", session);
+                    // also concatenate the user data in the users table
+                    const { data: userdata, error: usererror } = await supabase
+                        .from("users")
+                        .select("*")
+                        .eq("id", fetched_session.user.id)
+                        .single();
+                    if (usererror) console.error("Error fetching user data in getSession:", usererror);
+                    setUser({ ...fetched_session.user, ...(userdata && userdata) });
+                    setSession(fetched_session);
+                } else {
+                    // 2nd line
+                    console.log("session false and setting loading to false");
+                    setUser(undefined);
+                    setSession(undefined);
+                }
+                setLoading(false);
+            } catch (err) {
+                console.error(err);
+                setLoading(false);
             }
+        })();
+
+        const {
+            data: { subscription },
+        } = supabase.auth.onAuthStateChange(async (_event, session) => {
             if (session) {
-                // console.log("setting session in layout to:", session);
+                // console.log("setting session in auth state change to:", session);
                 // also concatenate the user data in the users table
                 const { data: userdata, error: usererror } = await supabase
                     .from("users")
                     .select("*")
                     .eq("id", session.user.id)
                     .single();
-                if (usererror) console.error("Error fetching user data in getSession:", usererror);
+                if (usererror) console.error("Error fetching user data in onAuthStateChange:", usererror);
                 setUser({ ...session.user, ...(userdata && userdata) });
                 setSession(session);
+                // router.replace("/(tabs)");
             } else {
-                console.log("session false and setting loading to false");
+                // 3rd  line
+                console.log("no session in auth state change");
+                setUser(undefined);
+                setSession(undefined);
             }
             setLoading(false);
-        })();
-
-        const {
-            data: { subscription },
-        } = supabase.auth.onAuthStateChange(async (_event, session) => {
-            try {
-                if (session) {
-                    // console.log("setting session in auth state change to:", session);
-                    // also concatenate the user data in the users table
-                    const { data: userdata, error: usererror } = await supabase
-                        .from("users")
-                        .select("*")
-                        .eq("id", session.user.id)
-                        .single();
-                    if (usererror) console.error("Error fetching user data in onAuthStateChange:", usererror);
-                    setUser({ ...session.user, ...(userdata && userdata) });
-                    setSession(session);
-                    // router.replace("/(tabs)");
-                } else {
-                    console.log("no session in auth state change");
-                    setUser(undefined);
-                    setLoading(false);
-                }
-            } catch (error) {
-                console.error("Error during auth state change:", error);
-                setLoading(false);
-            }
         });
 
         return () => {
             subscription.unsubscribe();
         };
     }, []);
+
+    // useEffect(() => {
+    //     console.log("loading set to:", loading);
+    // }, [loading]);
 
     return (
         <AuthContext.Provider
