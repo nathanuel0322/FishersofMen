@@ -1,9 +1,9 @@
-import { useContext } from "react";
+import { useContext, useEffect } from "react";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
 import { AuthContext, AuthProvider } from "../components/authentication/AuthProvider";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { ActivityIndicator, Platform, StatusBar, StyleSheet, View } from "react-native";
-import { colorSet } from "../components/GlobalStyles";
+import { colorSet, GlobalStyles } from "../components/GlobalStyles";
 import Toast, { ErrorToast, InfoToast, SuccessToast } from "react-native-toast-message";
 import { Redirect, Slot, Stack } from "expo-router";
 
@@ -75,7 +75,7 @@ function Routes() {
     if (loading) {
         console.log("Loading session...");
         return (
-            <View style={styles.container}>
+            <View style={GlobalStyles.container}>
                 <ActivityIndicator size="large" />
             </View>
         );
@@ -95,12 +95,6 @@ function Routes() {
 }
 
 const styles = StyleSheet.create({
-    container: {
-        flex: 1,
-        justifyContent: "center",
-        alignItems: "center",
-        backgroundColor: colorSet.primary1,
-    },
     safearea: {
         width: "100%",
         height: "100%",

@@ -1,10 +1,11 @@
 import { useContext, useEffect, useState } from "react";
 import { supabase } from "../../supabase";
-import { Text, TouchableOpacity, View } from "react-native";
+import { ActivityIndicator, Text, TouchableOpacity, View } from "react-native";
 import { AuthContext } from "@/components/authentication/AuthProvider";
 import { formatDistanceToNow } from "date-fns";
 import Foundation from "@expo/vector-icons/Foundation";
 import FontAwesome from "@expo/vector-icons/FontAwesome";
+import { GlobalStyles } from "@/components/GlobalStyles";
 
 export interface Post {
     id: number;
@@ -21,6 +22,7 @@ export default function Feed() {
     const { user } = useContext(AuthContext);
     const [posts, setPosts] = useState<Post[]>([]);
     const [filter, setFilter] = useState("New");
+    const [loading, setLoading] = useState(true);
 
     useEffect(() => {
         const fetchPosts = async () => {
@@ -33,11 +35,13 @@ export default function Feed() {
                 .limit(10);
             if (error) {
                 console.error("Error fetching posts:", error);
+                setLoading(false);
                 return;
             }
             console.log("posts data:", data);
             const checked_posts_data = data as unknown as Post[];
             setPosts(checked_posts_data);
+            setLoading(false);
         };
 
         fetchPosts();
@@ -50,6 +54,22 @@ export default function Feed() {
             })
             .subscribe();
     }, []);
+
+    if (loading)
+        return (
+            <View style={GlobalStyles.container}>
+                <ActivityIndicator size="large" />
+            </View>
+        );
+
+    if (!user?.church_id)
+        return (
+            <View style={GlobalStyles.container}>
+                <Text className="text-center px-6 text-white text-2xl">
+                    You are not part of a church. Please join a church to see the feed.
+                </Text>
+            </View>
+        );
 
     return (
         <View className="w-full">

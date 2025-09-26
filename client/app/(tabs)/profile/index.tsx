@@ -34,7 +34,7 @@ export default function ProfileMain() {
     const { height, width } = useWindowDimensions();
     const navigation = useNavigation();
 
-    console.log("pfp: " + pfp);
+    // console.log("pfp: " + pfp);
 
     const bottomSheetRef = useRef<BottomSheet>(null);
     const snapPoints = useMemo(() => [0.1, "20%"], []);
@@ -75,48 +75,26 @@ export default function ProfileMain() {
             showNavBar(navigation, width);
         }, [width])
     );
+
     return (
         <View style={{ flex: 1, backgroundColor: colorSet.primary1 }}>
             <ScrollView style={{ width: width, flexDirection: "column", minHeight: height }}>
                 <View style={{ top: 0, flex: 1, flexDirection: "row", position: "absolute", width: "100%" }}>
-                    <TouchableOpacity
-                        style={{
-                            backgroundColor: colorSet.neutral11,
-                            width: "10%",
-                            overflow: "hidden",
-                            height: 45,
-                            top: 40,
-                            borderRadius: 15,
-                            zIndex: 999,
-                            left: "50%",
-                            alignItems: "center",
-                            justifyContent: "center",
-                        }}
-                        onPress={() => navigation.goBack()}
-                    >
-                        {/* <Text style={{ color: 'white', top: 3, }}>{user.username}</Text>  */}
-                        <Ionicons name="chevron-back" size={27} color="white" />
-                    </TouchableOpacity>
-                    <TouchableOpacity
-                        style={{
-                            backgroundColor: colorSet.neutral11,
-                            width: "10%",
-                            overflow: "hidden",
-                            height: 45,
-                            top: 40,
-                            borderRadius: 15,
-                            zIndex: 999,
-                            right: width * -0.75,
-                            alignItems: "center",
-                            justifyContent: "center",
-                        }}
-                        onPress={() => {
-                            hideNavBar(navigation);
-                            bottomSheetRef.current?.expand();
-                        }}
-                    >
-                        <Entypo name="dots-three-vertical" size={27} color={"white"} />
-                    </TouchableOpacity>
+                    <View className="flex flex-row-reverse items-center justify-between w-full px-4">
+                        {/* <TouchableOpacity style={profilestyles.headerbuttons} onPress={() => navigation.goBack()}>
+                            <Ionicons name="chevron-back" size={27} color="white" />
+                        </TouchableOpacity> */}
+                        <TouchableOpacity
+                            style={profilestyles.headerbuttons}
+                            onPress={() => {
+                                hideNavBar(navigation);
+                                bottomSheetRef.current?.expand();
+                                router.push("/(tabs)/profile/settings");
+                            }}
+                        >
+                            <Entypo name="dots-three-vertical" size={27} color={"white"} />
+                        </TouchableOpacity>
+                    </View>
                     <Pressable
                         onPress={() => pickImage("headers")}
                         style={{
@@ -168,7 +146,7 @@ export default function ProfileMain() {
                     ]}
                 >
                     <View style={[profilestyles.fpfp, { top: height < 900 ? height * 0.0407608696 : "auto" }]}>
-                        <View style={[profilestyles.fpfpP, { top: -10, width: width * 0.136 }]}>
+                        <View className="!w-1/5" style={[profilestyles.fpfpP, { top: -10 }]}>
                             <Text
                                 style={{
                                     color: "white",
@@ -180,7 +158,9 @@ export default function ProfileMain() {
                                     ? user?.followers?.length
                                     : 0}
                             </Text>
-                            <Text style={{ color: colorSet.secondary6, fontSize: 13 }}>Followers</Text>
+                            <Text className="" style={{ color: colorSet.secondary6, fontSize: 13 }}>
+                                Followers
+                            </Text>
                         </View>
                         <Pressable
                             style={[
@@ -193,6 +173,7 @@ export default function ProfileMain() {
                                     borderRadius: 16,
                                     alignItems: "center",
                                     justifyContent: "center",
+                                    zIndex: 9999,
                                 },
                             ]}
                             onPress={() => pickImage("profilepic")}
@@ -216,8 +197,8 @@ export default function ProfileMain() {
                                 />
                             )}
                         </Pressable>
-
                         <View
+                            className="!w-1/5"
                             style={[
                                 profilestyles.fpfpP,
                                 {
@@ -261,7 +242,12 @@ export default function ProfileMain() {
                             marginTop: height * 0.015,
                         }}
                     >
-                        <Text style={[profilestyles.grays, { fontSize: 18, fontWeight: "600" }]}>Edit Profile</Text>
+                        <Text
+                            className="!text-white"
+                            style={[profilestyles.grays, { fontSize: 18, fontWeight: "600" }]}
+                        >
+                            Edit Profile
+                        </Text>
                     </TouchableOpacity>
                     {user?.bio && (
                         <View
@@ -364,7 +350,7 @@ export default function ProfileMain() {
                     <Pressable
                         style={profilestyles.bottomsheetpressables}
                         onPress={() => {
-                            bottomSheetRef.current?.close(), logout();
+                            (bottomSheetRef.current?.close(), logout());
                         }}
                     >
                         <LogoutIcon />
@@ -463,5 +449,16 @@ const profilestyles = StyleSheet.create({
         backgroundColor: colorSet.primary4,
         left: 21,
         borderColor: colorSet.primary4,
+    },
+    headerbuttons: {
+        backgroundColor: colorSet.neutral11,
+        width: 45,
+        overflow: "hidden",
+        height: 45,
+        top: 40,
+        borderRadius: 15,
+        zIndex: 999,
+        alignItems: "center",
+        justifyContent: "center",
     },
 });

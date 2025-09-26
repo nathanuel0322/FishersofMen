@@ -9,7 +9,6 @@ import {
     useWindowDimensions,
     Dimensions,
     ActivityIndicator,
-    FlatList,
 } from "react-native";
 import MapView, { Marker } from "react-native-maps";
 import CurrentLocationIcon from "../../assets/icons/currentlocation.svg";
@@ -20,6 +19,7 @@ import { colorSet } from "../GlobalStyles";
 import { router } from "expo-router/build/exports";
 import { supabase } from "@/supabase";
 import { toastError } from "../GlobalFunctions";
+import { FlatList } from "react-native-gesture-handler";
 
 export default function ViewMap({
     mapView,
@@ -330,6 +330,18 @@ export default function ViewMap({
         };
     }, []);
 
+    // useEffect(() => {
+    //     const timer = setTimeout(() => {
+    //         console.log("Scrolling to index 3");
+    //         scrollRef.current?.scrollToIndex({
+    //             index: 3, // change this number to test
+    //             animated: true,
+    //         });
+    //     }, 1000); // small delay so the list fully mounts
+
+    //     return () => clearTimeout(timer);
+    // }, []);
+
     if (!user)
         return (
             <View
@@ -423,8 +435,9 @@ export default function ViewMap({
             </MapView>
             <Animated.FlatList
                 ref={scrollRef}
-                initialNumToRender={churches.length / 5}
+                initialNumToRender={Math.min(10, churches.length)}
                 onEndReached={() => {
+                    console.log("onEndReached called. Current end:", end, "churches length:", churches.length);
                     // User has scrolled to the bottom, append data
                     if (end < churches.length) {
                         console.log("End reached, appending data: ", end, end + 10);
@@ -438,27 +451,36 @@ export default function ViewMap({
                         setStart((prevStart) => prevStart - 10);
                     }
                 }}
-                initialScrollIndex={churches.length > 0 ? 0 : 1}
+                initialScrollIndex={0}
                 onScrollToIndexFailed={(info) => {
-                    scrollRef.current?.scrollToOffset({ offset: info.averageItemLength * info.index, animated: true });
-                    setTimeout(() => {
-                        if (churches.length !== 0 && scrollRef.current !== null) {
-                            scrollRef.current.scrollToIndex({ index: info.index, animated: true });
-                        }
-                    }, 100);
+                    console.log("ScrollToIndex failed, using fallback offset scroll:", info);
+                    // Use the provided average item length to calculate offset
+                    const offset = Math.max(0, info.averageItemLength * info.index);
+                    scrollRef.current?.scrollToOffset({ offset: offset, animated: true });
                 }}
                 horizontal
                 scrollEventThrottle={1}
                 showsHorizontalScrollIndicator={false}
-                snapToInterval={CARD_WIDTH}
+                snapToInterval={CARD_WIDTH * 1.2 + 20}
                 snapToAlignment="center"
-                style={styles.scrollView}
+                style={{ ...styles.scrollView, width: width }}
                 contentContainerStyle={{
                     paddingLeft: (width - CARD_WIDTH * 1.2) / 2,
                     paddingRight: (width - CARD_WIDTH * 1.2) / 2,
                 }}
                 data={churches}
-                keyExtractor={(item) => item.id}
+                keyExtractor={(item) => item.id.toString()}
+                // getItemLayout={(_, index) => ({
+                //     length: CARD_WIDTH * 1.2 + 20,
+                //     offset: (CARD_WIDTH * 1.2 + 20) * index,
+                //     index,
+                // })}
+                getItemLayout={(data, index) => {
+                    const length = CARD_WIDTH * 1.2 + 20;
+                    const offset = length * index;
+                    // console.log("getItemLayout →", { index, length, offset });
+                    return { length, offset, index };
+                }}
                 renderItem={({ item: marker, index }) => {
                     // console.log("Rendering marker:", marker);
                     return (
@@ -525,6 +547,13 @@ export default function ViewMap({
                         </TouchableOpacity>
                     );
                 }}
+                // onLayout={() => {
+                //     console.log("onLayout fired, scrolling to index 2");
+                //     scrollRef.current?.scrollToIndex({
+                //         index: 2,
+                //         animated: true,
+                //     });
+                // }}
             />
         </View>
     );
@@ -536,7 +565,6 @@ const styles = StyleSheet.create({
         bottom: "12.5%",
         left: 0,
         right: 0,
-        width: "100%",
         // backgroundColor: colorSet.primary1,
         // zIndex: 999,
         paddingVertical: 10,

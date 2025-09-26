@@ -9,8 +9,8 @@ import {
     Image,
     Text,
     Pressable,
-    FlatList,
     ImageStyle,
+    Animated,
 } from "react-native";
 import ProfileIcon from "../../assets/icons/profile.svg";
 import { FontAwesome } from "@expo/vector-icons";
@@ -20,6 +20,7 @@ import { AuthContext, Church } from "@/components/authentication/AuthProvider";
 import { colorSet } from "@/components/GlobalStyles";
 import SearchBar from "@/components/maps/SearchBar";
 import ViewMap from "@/components/maps/ViewMap";
+import { FlatList } from "react-native-gesture-handler";
 
 const { width, height } = Dimensions.get("window");
 
@@ -65,6 +66,7 @@ export default function Maps() {
         setIsPressableVisible(false);
         setIsScrollViewVisible(false);
         if (!mapView.current || !scrollRef.current) return;
+
         mapView.current.animateToRegion(
             {
                 latitude: marker.lat - LATITUDE_OFFSET,
@@ -75,13 +77,29 @@ export default function Maps() {
             1000
         );
 
-        console.log("scrolling to:", index || churches.findIndex((church) => church.name === marker.name));
-        // Find the index of the selected church in the full list of churches if it is not passed as an argument
-        scrollRef.current.scrollToIndex({
-            index: index || churches.findIndex((church) => church.name === marker.name),
-            animated: true,
-            viewPosition: 0.5,
-        });
+        // Use the provided index, or find it in the churches array
+        const targetIndex = index !== undefined ? index : churches.findIndex((church) => church.name === marker.name);
+
+        console.log("scrolling to:", targetIndex, "of", churches.length, "churches");
+
+        // Ensure index is valid before scrolling
+        if (targetIndex >= 0 && targetIndex < churches.length && scrollRef.current) {
+            try {
+                scrollRef.current.scrollToIndex({
+                    index: targetIndex,
+                    animated: true,
+                    // viewPosition: 0.5,
+                });
+            } catch (error) {
+                console.error("Error scrolling to index:", error);
+                // Fallback to scrollToOffset
+                const estimatedOffset = targetIndex * (height / 3 - 50 + 40); // CARD_WIDTH + margin
+                scrollRef.current.scrollToOffset({
+                    offset: estimatedOffset,
+                    animated: true,
+                });
+            }
+        }
     };
 
     return (

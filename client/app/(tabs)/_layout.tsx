@@ -114,14 +114,14 @@ export default function TabLayout() {
                 }}
             />
             {/* add Church Details screen that wont be clickable in the tab bar */}
-            {/* <Tabs.Screen
+            <Tabs.Screen
                 name="church-details"
                 options={{
                     href: null,
                     headerShown: false,
                     tabBarStyle: { display: "none" },
                 }}
-            /> */}
+            />
         </Tabs>
     );
 }

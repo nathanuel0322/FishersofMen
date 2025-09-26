@@ -3,20 +3,12 @@ import { Text, View, StyleSheet, TouchableOpacity, Switch, useWindowDimensions }
 import PrivateIcon from "../../../../assets/icons/privateicon.svg";
 import Sepline from "../../../../assets/icons/sepline.svg";
 import BlockedIcon from "../../../../assets/icons/blockedicon.svg";
-import { NavigationProp } from "@react-navigation/core/lib/typescript/src/types";
-import { NavigationState } from "@react-navigation/routers/lib/typescript/src/types";
 import { AuthContext } from "../../../../components/authentication/AuthProvider";
 import { supabase } from "../../../../supabase";
 import SettingsStackHeader from "../../../../components/settings/SettingsStackHeader";
 import { router } from "expo-router";
 
-export default function Privacy({
-    navigation,
-}: {
-    navigation: Omit<NavigationProp<ReactNavigation.RootParamList>, "getState"> & {
-        getState(): NavigationState | undefined;
-    };
-}) {
+export default function Privacy() {
     const { width } = useWindowDimensions();
     const { user, setUser } = useContext(AuthContext);
     const [isPrivate, setIsPrivate] = useState(false);
@@ -32,12 +24,7 @@ export default function Privacy({
 
     return (
         <View>
-            <SettingsStackHeader
-                navigation={navigation}
-                currentPage={"Privacy"}
-                navtoPage={"Settings"}
-                hideRightButton={true}
-            />
+            <SettingsStackHeader currentPage={"Privacy"} navtoPage={"Settings"} hideRightButton={true} />
             <View style={{ left: 0 }}>
                 <Text style={[settingsstyles.settingspressablestext, { marginLeft: 24, marginTop: 16 }]}>
                     Account Privacy

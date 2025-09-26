@@ -18,7 +18,7 @@ export const colorSet = {
     blue6: "#177DDC",
 };
 
-const groupstyles = StyleSheet.create({
+export const GlobalStyles = StyleSheet.create({
     TextInput: {
         height: 100,
         flex: 1,
@@ -26,10 +26,10 @@ const groupstyles = StyleSheet.create({
         textAlign: "center",
         fontSize: 16,
     },
+    container: {
+        flex: 1,
+        justifyContent: "center",
+        alignItems: "center",
+        backgroundColor: colorSet.primary1,
+    },
 });
-
-const GlobalStyles = {
-    ...groupstyles,
-};
-
-export default GlobalStyles;

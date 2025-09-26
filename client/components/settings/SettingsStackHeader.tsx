@@ -3,15 +3,22 @@ import { BlurView } from "expo-blur";
 import { Ionicons } from "@expo/vector-icons";
 import AddIcon from "../../assets/icons/addicon.svg";
 import { colorSet } from "../GlobalStyles";
+import { router, useNavigation } from "expo-router";
+import { hideNavBar } from "../GlobalFunctions";
 
 export default function SettingsStackHeader({
-    navigation,
     currentPage,
     hideLeftButton = false,
-    hideRightButton,
+    hideRightButton = false,
     navtoPage,
+}: {
+    currentPage: string;
+    hideLeftButton?: boolean;
+    hideRightButton?: boolean;
+    navtoPage?: string;
 }) {
     const { height } = useWindowDimensions();
+    const navigation = useNavigation();
 
     return (
         <View style={[sshstyles.mainview, { height: height * 0.15 }]}>
@@ -25,9 +32,9 @@ export default function SettingsStackHeader({
                     },
                 ]}
                 onPress={() => {
-                    if (navtoPage) navigation.navigate(navtoPage);
+                    if (navtoPage) router.push(navtoPage);
                     else {
-                        if (!hideLeftButton) navigation.goBack();
+                        if (!hideLeftButton) router.back();
                     }
                 }}
             >
@@ -38,14 +45,12 @@ export default function SettingsStackHeader({
                 style={[
                     sshstyles.pressable,
                     {
-                        opacity: hideRightButton && 0,
                         backgroundColor: colorSet.neutral12,
                         marginTop: "5%",
+                        ...(hideRightButton && { opacity: 0 }),
                     },
                 ]}
-                onPress={() => {
-                    navigation.setOptions({ tabBarStyle: { display: "none" } });
-                }}
+                onPress={() => hideNavBar(navigation)}
             >
                 <BlurView
                     intensity={5}
