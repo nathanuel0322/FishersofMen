@@ -33,7 +33,6 @@ const settingsstyles = StyleSheet.create({
         alignItems: "center",
         paddingVertical: 32,
     },
-
     settingspressablestext: {
         color: "white",
         fontSize: 18,

@@ -1,19 +1,12 @@
 import React, { useContext, useEffect, useState } from "react";
 import { Text, View, StyleSheet, TouchableOpacity, ScrollView, useWindowDimensions } from "react-native";
 import { BlurView } from "expo-blur";
-import { NavigationProp, NavigationState } from "@react-navigation/native";
 import { AuthContext } from "../../../../components/authentication/AuthProvider";
 import { supabase } from "../../../../supabase";
 import SettingsStackHeader from "../../../../components/settings/SettingsStackHeader";
 import { colorSet } from "../../../../components/GlobalStyles";
 
-export default function BlockedAccounts({
-    navigation,
-}: {
-    navigation: Omit<NavigationProp<ReactNavigation.RootParamList>, "getState"> & {
-        getState(): NavigationState | undefined;
-    };
-}) {
+export default function BlockedAccounts() {
     const { height, width } = useWindowDimensions();
     const [blockedusers, setBlockedUsers] = useState([]);
     const { user } = useContext(AuthContext);
@@ -31,13 +24,8 @@ export default function BlockedAccounts({
     }, []);
 
     return (
-        <View>
-            <SettingsStackHeader
-                navigation={navigation}
-                currentPage={"Blocked Accounts"}
-                navtoPage={"Privacy"}
-                hideRightButton={true}
-            />
+        <View className="!bg-primary1 h-full">
+            <SettingsStackHeader currentPage={"Blocked Accounts"} navtoPage={"Privacy"} hideRightButton={true} />
             {blockedusers.length !== 0 ? (
                 <ScrollView style={{ height: height * 0.708 }}>
                     {blockedusers.map((item, key) => (

@@ -103,7 +103,7 @@ export default function Maps() {
     };
 
     return (
-        <View style={styles.container}>
+        <View className="flex-1 absolute bg-primary1">
             <View
                 style={{
                     flex: 1,
@@ -200,11 +200,11 @@ export default function Maps() {
                                         }
                                         resizeMode="cover"
                                     />
-                                    <View style={styles.textContent}>
-                                        <Text numberOfLines={1} style={styles.cardtitle}>
+                                    <View className="flex-[5] text-center">
+                                        <Text numberOfLines={1} className="text-sm font-bold mt-1">
                                             {church.name}
                                         </Text>
-                                        <Text numberOfLines={1} style={styles.cardAddress}>
+                                        <Text numberOfLines={1} className="text-xs text-gray-500">
                                             {church.formatted_address}
                                         </Text>
                                     </View>
@@ -240,13 +240,6 @@ export default function Maps() {
 }
 
 const styles = StyleSheet.create({
-    container: {
-        flex: 1,
-        position: "absolute",
-        // top: 56,
-        backgroundColor: colorSet.primary1,
-        // gap: "5%",
-    },
     card: {
         padding: 10,
         elevation: 2,
@@ -272,20 +265,5 @@ const styles = StyleSheet.create({
         height: "100%",
         alignSelf: "center",
         borderRadius: 12,
-    },
-    textContent: {
-        flex: 5,
-        textAlign: "center",
-    },
-    cardtitle: {
-        fontSize: 12,
-        marginTop: 5,
-        fontWeight: "bold",
-        textAlign: "center",
-    },
-    cardAddress: {
-        fontSize: 12,
-        color: "#444",
-        textAlign: "center",
     },
 });

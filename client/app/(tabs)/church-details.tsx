@@ -5,9 +5,8 @@ import Animated from "react-native-reanimated";
 import { Path, Svg } from "react-native-svg";
 import { router, useLocalSearchParams } from "expo-router";
 import { AuthContext, Church } from "@/components/authentication/AuthProvider";
-import { colorSet } from "@/components/GlobalStyles";
+import { colorSet, GlobalStyles } from "@/components/GlobalStyles";
 import { supabase } from "@/supabase";
-import { prettyPrint } from "@/components/GlobalFunctions";
 
 const AnimatedPath = Animated.createAnimatedComponent(Path);
 
@@ -61,7 +60,7 @@ export default function ChurchDetails() {
     if (!user || !church) return null;
 
     return (
-        <View className="gap-[12.5vh]" style={styles.container}>
+        <View className="gap-[12.5vh] !justify-start !px-[5%]" style={GlobalStyles.container}>
             <View
                 style={{
                     flexDirection: "row",
@@ -135,12 +134,12 @@ export default function ChurchDetails() {
                 {/* Text will be underlined and blue, and when clicked, it will open the map app */}
                 <Text style={styles.text}>{church.formatted_address}</Text>
                 <TouchableOpacity
-                    style={styles.directions}
+                    className="bg-white px-[5%] py-[2.5%] rounded-2xl flex-row items-center justify-center"
                     onPress={() => {
                         openMaps();
                     }}
                 >
-                    <Text style={styles.directionsText}>Get Directions</Text>
+                    <Text className="text-2xl font-semibold">Get Directions</Text>
                     <MaterialIcons name="directions" size={30} color="black" />
                 </TouchableOpacity>
             </View>
@@ -149,38 +148,10 @@ export default function ChurchDetails() {
 }
 
 const styles = StyleSheet.create({
-    container: {
-        flex: 1,
-        backgroundColor: "#0A0B14",
-        alignItems: "center",
-        justifyContent: "flex-start",
-        // gap: '50%',
-        paddingHorizontal: "5%",
-    },
-    label: {
-        // underline text and make it gray
-        textDecorationLine: "underline",
-        color: "gray",
-        fontSize: 20,
-    },
     text: {
         fontSize: 28,
         fontWeight: "600",
         color: "white",
         textAlign: "center",
-    },
-    directions: {
-        backgroundColor: "white",
-        paddingHorizontal: "5%",
-        paddingVertical: "2.5%",
-        alignItems: "center",
-        justifyContent: "center",
-        flexDirection: "row",
-        // gap: '2.5%',
-        borderRadius: 16,
-    },
-    directionsText: {
-        fontSize: 24,
-        fontWeight: "600",
     },
 });

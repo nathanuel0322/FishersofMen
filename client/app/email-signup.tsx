@@ -5,7 +5,7 @@ import FormInput from "@/components/FormInput";
 import FormButton from "@/components/FormButton";
 import { supabase } from "@/supabase";
 import { toastError, toastSuccess } from "@/components/GlobalFunctions";
-import { colorSet } from "@/components/GlobalStyles";
+import { colorSet, GlobalStyles } from "@/components/GlobalStyles";
 
 const SignupScreen = () => {
     const [email, setEmail] = useState("");
@@ -14,9 +14,13 @@ const SignupScreen = () => {
     const [confirmPassword, setConfirmPassword] = useState("");
 
     return (
-        <KeyboardAvoidingView style={styles.container} behavior={Platform.OS === "ios" ? "padding" : "height"}>
-            <Image source={require("../assets/images/mainicon.jpeg")} style={styles.image} />
-            <Text style={styles.text}>Create an Account</Text>
+        <KeyboardAvoidingView
+            className="mt-[-75px]"
+            style={GlobalStyles.container}
+            behavior={Platform.OS === "ios" ? "padding" : "height"}
+        >
+            <Image source={require("../assets/images/mainicon.jpeg")} style={GlobalStyles.auth_image} />
+            <Text className="text-2xl mb-12 text-white">Create an Account</Text>
             <FormInput
                 labelValue={email}
                 onChangeText={(userEmail: string) => setEmail(userEmail)}
@@ -74,51 +78,11 @@ const SignupScreen = () => {
                     }
                 }}
             />
-            <TouchableOpacity style={styles.navButton} onPress={() => router.replace("/email-login")}>
-                <Text style={styles.navButtonText}>Have an account? Sign In</Text>
+            <TouchableOpacity className="mt-4" onPress={() => router.replace("/email-login")}>
+                <Text className="text-lg font-medium text-accent1">Have an account? Sign In</Text>
             </TouchableOpacity>
         </KeyboardAvoidingView>
     );
 };
 
 export default SignupScreen;
-
-const styles = StyleSheet.create({
-    container: {
-        marginTop: -75,
-        flex: 1,
-        backgroundColor: colorSet.primary1,
-        alignItems: "center",
-        justifyContent: "center",
-    },
-    text: {
-        fontSize: 28,
-        marginBottom: 50,
-        color: colorSet.white,
-    },
-    navButton: {
-        marginTop: 15,
-    },
-    navButtonText: {
-        fontSize: 18,
-        fontWeight: "500",
-        color: colorSet.accent1,
-    },
-    textPrivate: {
-        flexDirection: "row",
-        flexWrap: "wrap",
-        marginVertical: 35,
-        justifyContent: "center",
-    },
-    color_textPrivate: {
-        fontSize: 13,
-        fontWeight: "400",
-        color: "grey",
-    },
-    image: {
-        marginBottom: 40,
-        width: "50%",
-        height: "25%",
-        borderRadius: 12,
-    },
-});

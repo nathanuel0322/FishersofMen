@@ -23,7 +23,7 @@ export default function Privacy() {
     }, [user]);
 
     return (
-        <View>
+        <View className="!bg-primary1 h-full">
             <SettingsStackHeader currentPage={"Privacy"} navtoPage={"Settings"} hideRightButton={true} />
             <View style={{ left: 0 }}>
                 <Text style={[settingsstyles.settingspressablestext, { marginLeft: 24, marginTop: 16 }]}>

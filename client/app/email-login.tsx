@@ -2,7 +2,7 @@ import { useState } from "react";
 import { View, Text, TouchableOpacity, Image, StyleSheet, KeyboardAvoidingView, Platform } from "react-native";
 import { router } from "expo-router";
 import FormInput from "../components/FormInput.tsx";
-import { colorSet } from "../components/GlobalStyles.ts";
+import { colorSet, GlobalStyles } from "../components/GlobalStyles.ts";
 import { supabase } from "../supabase.ts";
 import FormButton from "@/components/FormButton.tsx";
 import { toastError } from "@/components/GlobalFunctions.ts";
@@ -12,8 +12,8 @@ const LoginScreen = () => {
     const [password, setPassword] = useState("");
 
     return (
-        <KeyboardAvoidingView style={styles.container} behavior={Platform.OS === "ios" ? "padding" : "height"}>
-            <Image source={require("../assets/images/mainicon.jpeg")} style={styles.image} />
+        <KeyboardAvoidingView style={GlobalStyles.container} behavior={Platform.OS === "ios" ? "padding" : "height"}>
+            <Image source={require("../assets/images/mainicon.jpeg")} style={GlobalStyles.auth_image} />
             <View style={styles.inputView}>
                 <FormInput
                     labelValue={email}
@@ -76,7 +76,6 @@ const LoginScreen = () => {
       }}>
         <Text style={[styles.navButtonText, {color: GlobalStyles.colorSet.accent1}]}>Forgot Password?</Text>
       </TouchableOpacity> */}
-
             <TouchableOpacity style={styles.forgotButton} onPress={() => router.replace("/email-signup")}>
                 <Text style={[styles.navButtonText, { color: colorSet.accent1 }]}>
                     Don't have an account? Create here
@@ -89,19 +88,6 @@ const LoginScreen = () => {
 export default LoginScreen;
 
 const styles = StyleSheet.create({
-    container: {
-        flex: 1,
-        backgroundColor: "#0A0B14",
-        alignItems: "center",
-        justifyContent: "center",
-    },
-    image: {
-        marginBottom: 40,
-        width: "50%",
-        height: "25%",
-        borderRadius: 12,
-    },
-
     inputView: {
         backgroundColor: "#FFFFFF",
         borderRadius: 30,
@@ -109,15 +95,6 @@ const styles = StyleSheet.create({
         height: 45,
         marginBottom: 20,
         alignItems: "center",
-    },
-
-    text: {
-        fontSize: 28,
-        marginBottom: 10,
-        color: "#051d5f",
-    },
-    navButton: {
-        marginTop: 15,
     },
     forgotButton: {
         marginTop: 30,

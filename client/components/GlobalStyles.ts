@@ -32,4 +32,10 @@ export const GlobalStyles = StyleSheet.create({
         alignItems: "center",
         backgroundColor: colorSet.primary1,
     },
+    auth_image: {
+        marginBottom: 40,
+        width: "50%",
+        height: "25%",
+        borderRadius: 12,
+    },
 });

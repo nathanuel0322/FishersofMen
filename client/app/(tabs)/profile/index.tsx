@@ -110,7 +110,7 @@ export default function ProfileMain() {
                         {uploadingcover ? (
                             <ActivityIndicator color="#fff" animating size="large" />
                         ) : cover ? (
-                            <Image style={profilestyles.bckgrndimg} source={{ uri: cover }} />
+                            <Image source={{ uri: cover }} className="w-full absolute top-0 left-0 z-[999] h-full" />
                         ) : (
                             <View
                                 style={{
@@ -140,12 +140,13 @@ export default function ProfileMain() {
                     </Pressable>
                 </View>
                 <View
-                    style={[
-                        profilestyles.firstsection,
-                        { marginTop: height * 0.14, marginBottom: height * 0.0182857143 },
-                    ]}
+                    className="flex-1 flex-col items-center w-full h-auto"
+                    style={{ marginTop: height * 0.14, marginBottom: height * 0.0182857143 }}
                 >
-                    <View style={[profilestyles.fpfp, { top: height < 900 ? height * 0.0407608696 : "auto" }]}>
+                    <View
+                        className="w-full flex-1 flex-row content-center justify-center left-1"
+                        style={{ top: height < 900 ? height * 0.0407608696 : "auto" }}
+                    >
                         <View className="!w-1/5" style={[profilestyles.fpfpP, { top: -10 }]}>
                             <Text
                                 style={{
@@ -250,17 +251,7 @@ export default function ProfileMain() {
                         </Text>
                     </TouchableOpacity>
                     {user?.bio && (
-                        <View
-                            style={[
-                                profilestyles.profilebio,
-                                {
-                                    width: "74%",
-                                    justifyContent: "center",
-                                    alignContent: "center",
-                                    marginTop: 12,
-                                },
-                            ]}
-                        >
+                        <View className="text-secondary6 text-center w-3/4 mt-3 justify-center content-center">
                             <Text style={{ color: "white", textAlign: "center", fontSize: 15 }}>{user.bio}</Text>
                         </View>
                     )}
@@ -363,12 +354,6 @@ export default function ProfileMain() {
 }
 
 const profilestyles = StyleSheet.create({
-    body: {
-        backgroundColor: colorSet.primary1,
-        fontStyle: "normal",
-        fontWeight: 600,
-        fontSize: 12,
-    },
     fpfpP: {
         width: 55,
         alignItems: "center",
@@ -385,53 +370,11 @@ const profilestyles = StyleSheet.create({
         paddingVertical: 18,
         width: "100%",
     },
-
     bottomsheetpressablestext: {
         color: "white",
         fontSize: 18,
         fontWeight: "500",
         marginLeft: 13,
-    },
-
-    username: {
-        fontSize: 14,
-        top: "2.463%",
-        backgroundColor: "rgba(255, 255, 255, 0.1)",
-        borderColor: "rgba(255, 255, 255, 0.1)",
-        borderRadius: 15,
-        padding: 11,
-        left: 15,
-        height: 45,
-        borderWidth: 1,
-    },
-
-    bckgrndimg: {
-        width: "100%",
-        position: "absolute",
-        top: 0,
-        left: 0,
-        zIndex: 999,
-        height: "100%",
-    },
-    firstsection: {
-        flex: 1,
-        flexDirection: "column",
-        alignItems: "center",
-        width: "100%",
-        height: "auto",
-    },
-    fpfp: {
-        width: "100%",
-        flex: 1,
-        flexDirection: "row",
-        alignContent: "center",
-        justifyContent: "center",
-        left: 3,
-    },
-    profilebio: {
-        color: colorSet.secondary6,
-        textAlign: "center",
-        width: ".701333333333333%",
     },
     profilebuttons: {
         display: "flex",

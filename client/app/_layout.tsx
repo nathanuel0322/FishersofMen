@@ -1,11 +1,11 @@
-import { useContext, useEffect } from "react";
+import { useContext } from "react";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
 import { AuthContext, AuthProvider } from "../components/authentication/AuthProvider";
 import { SafeAreaView } from "react-native-safe-area-context";
-import { ActivityIndicator, Platform, StatusBar, StyleSheet, View } from "react-native";
+import { ActivityIndicator, Platform, StatusBar, View } from "react-native";
 import { colorSet, GlobalStyles } from "../components/GlobalStyles";
 import Toast, { ErrorToast, InfoToast, SuccessToast } from "react-native-toast-message";
-import { Redirect, Slot, Stack } from "expo-router";
+import { Stack } from "expo-router";
 
 if (Platform.OS === "web") {
     var { Toaster } = require("react-hot-toast");
@@ -15,7 +15,7 @@ export default function Layout() {
     return (
         <GestureHandlerRootView style={{ flex: 1 }}>
             <AuthProvider>
-                <SafeAreaView style={styles.safearea}>
+                <SafeAreaView className="w-full h-full bg-primary1">
                     <Routes />
                     <StatusBar barStyle="light-content" />
                 </SafeAreaView>
@@ -93,11 +93,3 @@ function Routes() {
         </Stack>
     );
 }
-
-const styles = StyleSheet.create({
-    safearea: {
-        width: "100%",
-        height: "100%",
-        backgroundColor: colorSet.primary1,
-    },
-});
