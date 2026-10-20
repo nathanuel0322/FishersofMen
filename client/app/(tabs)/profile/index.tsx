@@ -22,19 +22,48 @@ import SettingsIcon from "../../../assets/icons/settingsicon.svg";
 import LogoutIcon from "../../../assets/icons/logouticon.svg";
 import { router, useFocusEffect, useNavigation } from "expo-router";
 import { AuthContext } from "../../../components/authentication/AuthProvider";
-import { hideNavBar, showNavBar, uploadFileToBackblaze } from "../../../components/GlobalFunctions";
-import { colorSet } from "../../../components/GlobalStyles";
+import { hideNavBar, showNavBar, toastError, uploadFileToBackblaze } from "../../../components/GlobalFunctions";
+import { colorSet, TAB_BAR_CLEARANCE } from "../../../components/GlobalStyles";
+import { getFollowCounts } from "@/components/data/social";
+import { fetchUserPosts } from "@/components/data/posts";
+import { FeedPost } from "@/components/types";
+import PostCard from "@/components/feed/PostCard";
+import ChurchRow from "@/components/church/ChurchRow";
+import Segmented from "@/components/ui/Segmented";
+import EmptyState from "@/components/ui/EmptyState";
+import Button from "@/components/ui/Button";
 
 export default function ProfileMain() {
-    const { logout, user } = useContext(AuthContext);
+    const { logout, user, refreshUser, membership, churches } = useContext(AuthContext);
     const [uploadingcover, setUploadingCover] = useState(false);
     const [uploadingpfp, setUploadingPFP] = useState(false);
     const [cover, setCover] = useState<string | null>(user?.coverurl ? user.coverurl : null);
     const [pfp, setPFP] = useState(user?.imgurl ? user?.imgurl : null);
+    const [counts, setCounts] = useState({ followers: 0, following: 0 });
+    const [tab, setTab] = useState<"Posts" | "Favorites">("Posts");
+    const [posts, setPosts] = useState<FeedPost[] | null>(null);
     const { height, width } = useWindowDimensions();
     const navigation = useNavigation();
 
-    // console.log("pfp: " + pfp);
+    // The user row can arrive after this screen mounts.
+    useEffect(() => {
+        setCover(user?.coverurl ?? null);
+        setPFP(user?.imgurl ?? null);
+    }, [user?.coverurl, user?.imgurl]);
+
+    const homeChurch =
+        membership?.status === "active" ? churches.find((c) => c.id === membership.church_id) : undefined;
+    const favoriteChurches = churches.filter((c) => user?.favorites?.includes(c.id));
+
+    const loadActivity = useCallback(() => {
+        if (!user) return;
+        getFollowCounts(user.id)
+            .then(setCounts)
+            .catch(() => {});
+        fetchUserPosts(user.id)
+            .then(setPosts)
+            .catch(() => setPosts([]));
+    }, [user?.id]);
 
     const bottomSheetRef = useRef<BottomSheet>(null);
     const snapPoints = useMemo(() => [0.1, "20%"], []);
@@ -58,12 +87,13 @@ export default function ProfileMain() {
 
             // console.log("manipResult: " + manipResult.base64);
             const uploadUrl = await uploadFileToBackblaze(result, folder, !!existingUrl);
-            console.log("uploadUrl: " + uploadUrl);
+            if (!uploadUrl) throw new Error("Upload failed");
             if (folder === "headers") setCover(uploadUrl);
             else setPFP(uploadUrl);
+            refreshUser();
         } catch (e) {
             console.log(e);
-            alert("Upload failed, sorry :(");
+            toastError("Upload failed, sorry :(");
         } finally {
             if (folder === "headers") setUploadingCover(false);
             else setUploadingPFP(false);
@@ -73,7 +103,8 @@ export default function ProfileMain() {
     useFocusEffect(
         useCallback(() => {
             showNavBar(navigation, width);
-        }, [width])
+            loadActivity();
+        }, [width, loadActivity])
     );
 
     return (
@@ -147,7 +178,17 @@ export default function ProfileMain() {
                         className="w-full flex-1 flex-row content-center justify-center left-1"
                         style={{ top: height < 900 ? height * 0.0407608696 : "auto" }}
                     >
-                        <View className="!w-1/5" style={[profilestyles.fpfpP, { top: -10 }]}>
+                        <TouchableOpacity
+                            className="!w-1/5"
+                            style={[profilestyles.fpfpP, { top: -10 }]}
+                            onPress={() =>
+                                user &&
+                                router.push({
+                                    pathname: "/user/[id]/connections",
+                                    params: { id: user.id, tab: "followers" },
+                                })
+                            }
+                        >
                             <Text
                                 style={{
                                     color: "white",
@@ -155,14 +196,12 @@ export default function ProfileMain() {
                                     paddingBottom: 4,
                                 }}
                             >
-                                {user?.followers !== null && user?.followers?.length !== 0
-                                    ? user?.followers?.length
-                                    : 0}
+                                {counts.followers}
                             </Text>
                             <Text className="" style={{ color: colorSet.secondary6, fontSize: 13 }}>
                                 Followers
                             </Text>
-                        </View>
+                        </TouchableOpacity>
                         <Pressable
                             style={[
                                 profilestyles.fpfpP,
@@ -198,7 +237,7 @@ export default function ProfileMain() {
                                 />
                             )}
                         </Pressable>
-                        <View
+                        <TouchableOpacity
                             className="!w-1/5"
                             style={[
                                 profilestyles.fpfpP,
@@ -207,6 +246,13 @@ export default function ProfileMain() {
                                     width: width * 0.154666667,
                                 },
                             ]}
+                            onPress={() =>
+                                user &&
+                                router.push({
+                                    pathname: "/user/[id]/connections",
+                                    params: { id: user.id, tab: "following" },
+                                })
+                            }
                         >
                             <Text
                                 style={{
@@ -215,9 +261,7 @@ export default function ProfileMain() {
                                     paddingBottom: 4,
                                 }}
                             >
-                                {user?.following !== null && user?.following?.length !== 0
-                                    ? user?.following?.length
-                                    : 0}
+                                {counts.following}
                             </Text>
                             <Text
                                 style={[
@@ -229,12 +273,22 @@ export default function ProfileMain() {
                             >
                                 Following
                             </Text>
-                        </View>
+                        </TouchableOpacity>
                     </View>
-                    <View style={{ marginTop: height < 900 ? height * 0.06 : height * 0.0172786177 }}>
-                        <Text style={{ color: "white", fontSize: 20 }}>{user?.name}</Text>
+                    <View
+                        className="items-center"
+                        style={{ marginTop: height < 900 ? height * 0.06 : height * 0.0172786177 }}
+                    >
+                        <Text style={{ color: "white", fontSize: 20 }}>{user?.name || user?.username}</Text>
+                        {user?.name && user?.username && (
+                            <Text style={{ color: colorSet.secondary6, fontSize: 14 }}>@{user.username}</Text>
+                        )}
                     </View>
                     <TouchableOpacity
+                        onPress={() => {
+                            hideNavBar(navigation);
+                            router.push("/(tabs)/profile/edit");
+                        }}
                         style={{
                             backgroundColor: colorSet.red7,
                             paddingHorizontal: width * 0.05,
@@ -306,6 +360,69 @@ export default function ProfileMain() {
                 >
                     <Sepline width="100%" height={1} preserveAspectRatio="none" />
                 </View>
+                <View
+                    className="px-4 mt-4"
+                    style={{ paddingBottom: TAB_BAR_CLEARANCE, maxWidth: 720, width: "100%", alignSelf: "center" }}
+                >
+                    {homeChurch ? (
+                        <>
+                            <Text className="text-secondary6 text-sm mb-2 ml-1">Home church</Text>
+                            <ChurchRow church={homeChurch} />
+                        </>
+                    ) : (
+                        <TouchableOpacity
+                            className="bg-neutral11 rounded-2xl p-4 mb-3 flex-row items-center gap-3"
+                            onPress={() => router.push("/(tabs)/maps")}
+                        >
+                            <Ionicons name="business-outline" size={24} color={colorSet.primary4} />
+                            <Text className="text-white flex-1">
+                                {membership?.status === "pending"
+                                    ? "Your request to join a church is pending"
+                                    : "Find and join your church"}
+                            </Text>
+                            <Ionicons name="chevron-forward" size={18} color={colorSet.secondary6} />
+                        </TouchableOpacity>
+                    )}
+                    <View className="my-3">
+                        <Segmented options={["Posts", "Favorites"] as const} value={tab} onChange={setTab} />
+                    </View>
+                    {tab === "Posts" ? (
+                        posts === null ? (
+                            <ActivityIndicator />
+                        ) : posts.length === 0 ? (
+                            <EmptyState
+                                icon="create-outline"
+                                title="No posts yet"
+                                action={
+                                    homeChurch && (
+                                        <Button
+                                            title="Write a post"
+                                            icon="create"
+                                            onPress={() => router.push("/compose")}
+                                        />
+                                    )
+                                }
+                            />
+                        ) : (
+                            posts.map((post) => (
+                                <PostCard
+                                    key={post.id}
+                                    post={post}
+                                    onChanged={loadActivity}
+                                    onDeleted={() => setPosts((prev) => prev?.filter((p) => p.id !== post.id) ?? null)}
+                                />
+                            ))
+                        )
+                    ) : favoriteChurches.length === 0 ? (
+                        <EmptyState
+                            icon="star-outline"
+                            title="No favorites yet"
+                            subtitle="Tap the star on a church's page to save it here."
+                        />
+                    ) : (
+                        favoriteChurches.map((church) => <ChurchRow key={church.id} church={church} />)
+                    )}
+                </View>
             </ScrollView>
             <BottomSheet
                 ref={bottomSheetRef}
@@ -341,7 +458,7 @@ export default function ProfileMain() {
                     <Pressable
                         style={profilestyles.bottomsheetpressables}
                         onPress={() => {
-                            (bottomSheetRef.current?.close(), logout());
+                            bottomSheetRef.current?.close(), logout();
                         }}
                     >
                         <LogoutIcon />

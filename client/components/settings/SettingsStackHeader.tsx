@@ -10,12 +10,10 @@ export default function SettingsStackHeader({
     currentPage,
     hideLeftButton = false,
     hideRightButton = false,
-    navtoPage,
 }: {
     currentPage: string;
     hideLeftButton?: boolean;
     hideRightButton?: boolean;
-    navtoPage?: string;
 }) {
     const { height } = useWindowDimensions();
     const navigation = useNavigation();
@@ -31,11 +29,10 @@ export default function SettingsStackHeader({
                         marginTop: "5%",
                     },
                 ]}
+                disabled={hideLeftButton}
                 onPress={() => {
-                    if (navtoPage) router.push(navtoPage);
-                    else {
-                        if (!hideLeftButton) router.back();
-                    }
+                    if (router.canGoBack()) router.back();
+                    else router.replace("/(tabs)/profile");
                 }}
             >
                 <Ionicons name="chevron-back" size={30} color="white" />
@@ -50,6 +47,7 @@ export default function SettingsStackHeader({
                         ...(hideRightButton && { opacity: 0 }),
                     },
                 ]}
+                disabled={hideRightButton}
                 onPress={() => hideNavBar(navigation)}
             >
                 <BlurView

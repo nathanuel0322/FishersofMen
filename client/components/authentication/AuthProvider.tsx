@@ -1,31 +1,22 @@
-import React, { createContext, useEffect, useRef, useState } from "react";
-import * as Location from "expo-location";
-import { Alert, useWindowDimensions } from "react-native";
+import React, { createContext, useCallback, useEffect, useState } from "react";
 import { supabase } from "../../supabase";
 import { Session, User as SupabaseUser } from "@supabase/supabase-js";
-import { toastError } from "../GlobalFunctions";
-import { colorSet } from "../GlobalStyles";
+import { toastError, toastSuccess } from "../GlobalFunctions";
+import { Church, Membership } from "../types";
+import { checkIsPlatformAdmin, fetchMembership } from "../data/churches";
 
-interface User extends SupabaseUser {
+export type { Church } from "../types";
+
+export interface User extends SupabaseUser {
     email?: string;
+    username?: string;
     coverurl?: string;
     imgurl?: string;
-    followers?: string[];
-    following?: string[];
     name?: string;
     bio?: string;
     private?: boolean;
     favorites?: number[];
     church_id?: string;
-}
-
-export interface Church {
-    id: number;
-    lat: number;
-    lng: number;
-    name: string;
-    photo_name: string;
-    formatted_address: string;
 }
 
 interface AuthContextType {
@@ -41,6 +32,12 @@ interface AuthContextType {
     setSession: React.Dispatch<React.SetStateAction<Session | undefined>>;
     loading: boolean;
     setLoading: React.Dispatch<React.SetStateAction<boolean>>;
+    // The signed-in user's home church membership (active or pending), if any.
+    membership: Membership | null;
+    refreshMembership: () => Promise<void>;
+    // Re-reads the users row, e.g. after editing the profile.
+    refreshUser: () => Promise<void>;
+    isPlatformAdmin: boolean;
     logout: () => Promise<void>;
 }
 
@@ -57,6 +54,10 @@ export const AuthContext = createContext<AuthContextType>({
     setChurches: () => {},
     session: undefined,
     setSession: () => {},
+    membership: null,
+    refreshMembership: async () => {},
+    refreshUser: async () => {},
+    isPlatformAdmin: false,
     logout: async () => {},
 });
 
@@ -65,88 +66,74 @@ export const AuthProvider = ({ children }: React.PropsWithChildren<{}>) => {
     const [username, setUsername] = useState("");
     const [location, setLocation] = useState<{ latitude: number; longitude: number } | null>(null);
     const [churches, setChurches] = useState<Church[]>([]);
-    const { width } = useWindowDimensions();
     const [loading, setLoading] = useState(true);
     const [session, setSession] = useState<Session | undefined>(undefined);
-    // const didRun = useRef(false);
-
-    // console.log("AuthProvider mounted");
-
-    // useEffect(() => {
-    //     console.log("AuthProvider effect ran");
-    // }, []);
+    const [membership, setMembership] = useState<Membership | null>(null);
+    const [isPlatformAdmin, setIsPlatformAdmin] = useState(false);
+    const userId = session?.user.id;
 
     useEffect(() => {
-        (async () => {
-            // if (didRun.current) return;
-            // didRun.current = true;
-            try {
-                const {
-                    data: { session: fetched_session },
-                    error: sessionerror,
-                } = await supabase.auth.getSession();
-                if (sessionerror) {
-                    console.error("Error getting session:", sessionerror);
+        supabase.auth
+            .getSession()
+            .then(({ data: { session: fetched_session }, error }) => {
+                if (error) {
+                    console.error("Error getting session:", error);
                     toastError("Error fetching session, please try again later");
-                    setLoading(false);
-                    return;
                 }
-                if (fetched_session) {
-                    // console.log("setting session in layout to:", session);
-                    // also concatenate the user data in the users table
-                    const { data: userdata, error: usererror } = await supabase
-                        .from("users")
-                        .select("*")
-                        .eq("id", fetched_session.user.id)
-                        .single();
-                    if (usererror) console.error("Error fetching user data in getSession:", usererror);
-                    setUser({ ...fetched_session.user, ...(userdata && userdata) });
-                    setSession(fetched_session);
-                } else {
-                    // 2nd line
-                    console.log("session false and setting loading to false");
-                    setUser(undefined);
-                    setSession(undefined);
-                }
-                setLoading(false);
-            } catch (err) {
-                console.error(err);
-                setLoading(false);
-            }
-        })();
+                setSession(fetched_session ?? undefined);
+            })
+            .catch((err) => console.error(err))
+            .finally(() => setLoading(false));
 
+        // Don't await other supabase calls in here: supabase-js can deadlock. The effects below react instead.
         const {
             data: { subscription },
-        } = supabase.auth.onAuthStateChange(async (_event, session) => {
-            if (session) {
-                // console.log("setting session in auth state change to:", session);
-                // also concatenate the user data in the users table
-                const { data: userdata, error: usererror } = await supabase
-                    .from("users")
-                    .select("*")
-                    .eq("id", session.user.id)
-                    .single();
-                if (usererror) console.error("Error fetching user data in onAuthStateChange:", usererror);
-                setUser({ ...session.user, ...(userdata && userdata) });
-                setSession(session);
-                // router.replace("/(tabs)");
-            } else {
-                // 3rd  line
-                console.log("no session in auth state change");
-                setUser(undefined);
-                setSession(undefined);
-            }
+        } = supabase.auth.onAuthStateChange((_event, newSession) => {
+            setSession(newSession ?? undefined);
             setLoading(false);
         });
 
-        return () => {
-            subscription.unsubscribe();
-        };
+        return () => subscription.unsubscribe();
     }, []);
 
-    // useEffect(() => {
-    //     console.log("loading set to:", loading);
-    // }, [loading]);
+    const refreshUser = useCallback(async () => {
+        if (!session) return;
+        // also concatenate the user data in the users table
+        const { data: userdata, error: usererror } = await supabase
+            .from("users")
+            .select("*")
+            .eq("id", session.user.id)
+            .maybeSingle();
+        if (usererror) console.error("Error fetching user data:", usererror);
+        setUser({ ...session.user, ...(userdata ?? {}) });
+        if (userdata?.username) setUsername(userdata.username);
+    }, [session]);
+
+    const refreshMembership = useCallback(async () => {
+        if (!userId) return;
+        try {
+            setMembership(await fetchMembership(userId));
+        } catch (e) {
+            // Most likely the database migration hasn't been run yet.
+            console.error("Error fetching church membership:", e);
+        }
+    }, [userId]);
+
+    useEffect(() => {
+        if (!session) {
+            setUser(undefined);
+            setMembership(null);
+            setIsPlatformAdmin(false);
+            return;
+        }
+        refreshUser();
+    }, [session?.access_token]);
+
+    useEffect(() => {
+        if (!userId) return;
+        refreshMembership();
+        checkIsPlatformAdmin().then(setIsPlatformAdmin);
+    }, [userId]);
 
     return (
         <AuthContext.Provider
@@ -163,18 +150,14 @@ export const AuthProvider = ({ children }: React.PropsWithChildren<{}>) => {
                 setChurches,
                 session,
                 setSession,
+                membership,
+                refreshMembership,
+                refreshUser,
+                isPlatformAdmin,
                 logout: async () => {
-                    await supabase.auth.signOut().then(async (val) => {
-                        if (val.error) {
-                            console.error(val.error);
-                            Alert.alert(`${val.error.message}`);
-                        } else {
-                            console.log("Signed out!");
-                            Alert.alert("Signed out!", "", [
-                                { text: "OK", onPress: () => console.log("User account signed out!") },
-                            ]);
-                        }
-                    });
+                    const { error } = await supabase.auth.signOut();
+                    if (error) toastError(error.message);
+                    else toastSuccess("Signed out!");
                 },
             }}
         >

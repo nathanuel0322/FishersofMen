@@ -1,91 +1,112 @@
-import React, { useEffect } from "react";
-import { Text, View, StyleSheet, TouchableOpacity, useWindowDimensions } from "react-native";
-import { BlurView } from "expo-blur";
-import ArrowLeftIcon from "../../../../assets/icons/arrow-left-icon.svg";
-import PrivacyIcon from "../../../../assets/icons/privacyicon.svg";
-import AccountIcon from "../../../../assets/icons/accountdetailicon.svg";
-import { colorSet } from "../../../../components/GlobalStyles";
-import { hideNavBar, showNavBar } from "../../../../components/GlobalFunctions";
-import { NavigationProp, NavigationState } from "@react-navigation/native";
-import { router } from "expo-router";
+import React, { useContext, useState } from "react";
+import { KeyboardAvoidingView, Platform, ScrollView, Text, View } from "react-native";
+import { supabase } from "../../../../supabase";
+import { AuthContext } from "../../../../components/authentication/AuthProvider";
+import SettingsStackHeader from "../../../../components/settings/SettingsStackHeader";
+import { confirmAction, errorMessage, toastError, toastSuccess } from "../../../../components/GlobalFunctions";
+import Field from "../../../../components/ui/Field";
+import Button from "../../../../components/ui/Button";
 
-export default function AccountDetails({
-    navigation,
-}: {
-    navigation: Omit<NavigationProp<ReactNavigation.RootParamList>, "getState"> & {
-        getState(): NavigationState | undefined;
+export default function AccountDetails() {
+    const { user } = useContext(AuthContext);
+    const [password, setPassword] = useState("");
+    const [confirmPassword, setConfirmPassword] = useState("");
+    const [savingPassword, setSavingPassword] = useState(false);
+    const [deleting, setDeleting] = useState(false);
+
+    const changePassword = async () => {
+        if (password.length < 6) {
+            toastError("Passwords need at least 6 characters");
+            return;
+        }
+        if (password !== confirmPassword) {
+            toastError("Passwords don't match!");
+            return;
+        }
+        setSavingPassword(true);
+        const { error } = await supabase.auth.updateUser({ password });
+        setSavingPassword(false);
+        if (error) toastError(error.message);
+        else {
+            toastSuccess("Password updated");
+            setPassword("");
+            setConfirmPassword("");
+        }
     };
-}) {
-    const { height, width } = useWindowDimensions();
 
-    useEffect(() => {
-        hideNavBar(navigation);
-        return () => showNavBar(navigation, width);
-    }, [navigation, width]);
+    const deleteAccount = async () => {
+        const ok = await confirmAction(
+            "Delete your account?",
+            "This permanently deletes your profile, posts, comments, messages and connections. This can't be undone.",
+            { confirmText: "Delete", destructive: true }
+        );
+        if (!ok) return;
+        setDeleting(true);
+        try {
+            const { error } = await supabase.rpc("delete_own_account");
+            if (error) throw new Error(error.message);
+            await supabase.auth.signOut();
+            toastSuccess("Your account was deleted");
+        } catch (e) {
+            toastError(errorMessage(e));
+        } finally {
+            setDeleting(false);
+        }
+    };
 
     return (
-        <View>
-            <View
-                style={{
-                    backgroundColor: colorSet.neutral12,
-                    flexDirection: "row",
+        <KeyboardAvoidingView className="flex-1 bg-primary1" behavior={Platform.OS === "ios" ? "padding" : undefined}>
+            <SettingsStackHeader currentPage={"Account Details"} hideRightButton={true} />
+            <ScrollView
+                contentContainerStyle={{
+                    padding: 20,
+                    paddingBottom: 60,
+                    maxWidth: 600,
                     width: "100%",
-                    height: height * 0.184729064,
-                    alignItems: "center",
+                    alignSelf: "center",
                 }}
             >
-                <TouchableOpacity
-                    style={{
-                        marginLeft: 27,
-                        overflow: "hidden",
-                        width: width * 0.133333333,
-                        height: width * 0.133333333,
-                        borderRadius: 46,
-                        top: 10,
-                    }}
-                    onPress={() => router.back()}
-                >
-                    <BlurView
-                        intensity={5}
-                        style={{
-                            backgroundColor: colorSet.neutral11,
-                            borderRadius: 46,
-                            width: width * 0.133333333,
-                            height: width * 0.133333333,
-                            alignItems: "center",
-                            justifyContent: "center",
-                        }}
-                    >
-                        <ArrowLeftIcon />
-                    </BlurView>
-                </TouchableOpacity>
-                <Text style={{ color: "white", fontSize: 20, paddingLeft: width * 0.215, top: 10 }}>Settings</Text>
-            </View>
-            <View style={{ left: 0 }}>
-                <TouchableOpacity style={settingsstyles.settingspressables}>
-                    <PrivacyIcon />
-                    <Text style={settingsstyles.settingspressablestext}>Privacy</Text>
-                </TouchableOpacity>
-                <TouchableOpacity style={settingsstyles.settingspressables}>
-                    <AccountIcon />
-                    <Text style={settingsstyles.settingspressablestext}>Account Details</Text>
-                </TouchableOpacity>
-            </View>
-        </View>
+                <View className="bg-neutral11 rounded-2xl p-4 mb-8 gap-3">
+                    <View>
+                        <Text className="text-secondary6 text-sm">Email</Text>
+                        <Text className="text-white text-base">{user?.email}</Text>
+                    </View>
+                    <View>
+                        <Text className="text-secondary6 text-sm">Username</Text>
+                        <Text className="text-white text-base">{user?.username ? `@${user.username}` : "Not set"}</Text>
+                    </View>
+                </View>
+
+                <Text className="text-white text-lg font-semibold mb-3">Change password</Text>
+                <Field
+                    label="New password"
+                    value={password}
+                    onChangeText={setPassword}
+                    secureTextEntry
+                    autoCapitalize="none"
+                />
+                <Field
+                    label="Confirm new password"
+                    value={confirmPassword}
+                    onChangeText={setConfirmPassword}
+                    secureTextEntry
+                    autoCapitalize="none"
+                />
+                <Button title="Update password" onPress={changePassword} loading={savingPassword} />
+
+                <Text className="text-white text-lg font-semibold mt-10 mb-2">Delete account</Text>
+                <Text className="text-secondary6 mb-4">
+                    Permanently remove your account and everything you've shared. If you own a church, transfer
+                    ownership first.
+                </Text>
+                <Button
+                    title="Delete my account"
+                    variant="danger"
+                    icon="trash"
+                    onPress={deleteAccount}
+                    loading={deleting}
+                />
+            </ScrollView>
+        </KeyboardAvoidingView>
     );
 }
-
-const settingsstyles = StyleSheet.create({
-    settingspressables: {
-        flexDirection: "row",
-        marginLeft: 24,
-        alignItems: "center",
-        paddingVertical: 32,
-    },
-
-    settingspressablestext: {
-        color: "white",
-        fontSize: 18,
-        marginLeft: 9,
-    },
-});

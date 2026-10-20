@@ -6,6 +6,7 @@ import { ActivityIndicator, Platform, StatusBar, View } from "react-native";
 import { colorSet, GlobalStyles } from "../components/GlobalStyles";
 import Toast, { ErrorToast, InfoToast, SuccessToast } from "react-native-toast-message";
 import { Stack } from "expo-router";
+import "../global.css";
 
 if (Platform.OS === "web") {
     var { Toaster } = require("react-hot-toast");
@@ -82,9 +83,21 @@ function Routes() {
     }
 
     return (
-        <Stack initialRouteName={session ? "(tabs)" : "email-login"}>
+        <Stack
+            initialRouteName={session ? "(tabs)" : "email-login"}
+            screenOptions={{ headerShown: false, contentStyle: { backgroundColor: colorSet.primary1 } }}
+        >
             <Stack.Protected guard={!!session}>
                 <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
+                <Stack.Screen name="church/[id]/index" />
+                <Stack.Screen name="church/[id]/manage" />
+                <Stack.Screen name="church/[id]/chat" />
+                <Stack.Screen name="church/[id]/claim" options={{ presentation: "modal" }} />
+                <Stack.Screen name="user/[id]/index" />
+                <Stack.Screen name="user/[id]/connections" />
+                <Stack.Screen name="post/[id]" />
+                <Stack.Screen name="compose" options={{ presentation: "modal" }} />
+                <Stack.Screen name="admin/claims" />
             </Stack.Protected>
             <Stack.Protected guard={!session}>
                 <Stack.Screen name="email-login" options={{ headerShown: false }} />

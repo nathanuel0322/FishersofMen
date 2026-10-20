@@ -24,7 +24,7 @@ export default function Privacy() {
 
     return (
         <View className="!bg-primary1 h-full">
-            <SettingsStackHeader currentPage={"Privacy"} navtoPage={"Settings"} hideRightButton={true} />
+            <SettingsStackHeader currentPage={"Privacy"} hideRightButton={true} />
             <View style={{ left: 0 }}>
                 <Text style={[settingsstyles.settingspressablestext, { marginLeft: 24, marginTop: 16 }]}>
                     Account Privacy
@@ -43,7 +43,7 @@ export default function Privacy() {
                             const { data, error } = await supabase
                                 .from("users")
                                 .update({ private: value })
-                                .eq("email", user.email)
+                                .eq("id", user.id)
                                 .select();
                             if (error) console.error("error updating user data:", error);
                             else {
@@ -56,6 +56,13 @@ export default function Privacy() {
                         style={{ marginRight: 32, transform: [{ scaleX: 1.1 }, { scaleY: 1.1 }] }}
                     />
                 </View>
+                <Text
+                    style={{ color: "#C2C4D4", fontSize: 14, marginHorizontal: 24, marginTop: -16, marginBottom: 20 }}
+                >
+                    {isPrivate
+                        ? "Only people you approve can follow you and see your posts, bio and church."
+                        : "Anyone can follow you and see your posts. Turn this on to approve followers first."}
+                </Text>
                 <View>
                     <Sepline width={width} height={1} preserveAspectRatio="none" />
                 </View>

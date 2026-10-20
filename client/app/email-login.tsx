@@ -5,11 +5,39 @@ import FormInput from "../components/FormInput.tsx";
 import { colorSet, GlobalStyles } from "../components/GlobalStyles.ts";
 import { supabase } from "../supabase.ts";
 import FormButton from "@/components/FormButton.tsx";
-import { toastError } from "@/components/GlobalFunctions.ts";
+import { toastError, toastSuccess } from "@/components/GlobalFunctions.ts";
 
 const LoginScreen = () => {
     const [email, setEmail] = useState("");
     const [password, setPassword] = useState("");
+    const [submitting, setSubmitting] = useState(false);
+
+    const signIn = async () => {
+        if (!email || !password) {
+            toastError("Please enter all fields.");
+            return;
+        }
+        setSubmitting(true);
+        const { error } = await supabase.auth.signInWithPassword({ email: email.trim().toLowerCase(), password });
+        setSubmitting(false);
+        // Deliberately vague so the form doesn't reveal which emails have accounts.
+        if (error)
+            toastError(
+                error.message === "Email not confirmed"
+                    ? "Please confirm your email first"
+                    : "Invalid email or password"
+            );
+    };
+
+    const resetPassword = async () => {
+        if (!email.trim()) {
+            toastError("Enter your email address first");
+            return;
+        }
+        const { error } = await supabase.auth.resetPasswordForEmail(email.trim().toLowerCase());
+        if (error) toastError("There was an error sending the password reset email.");
+        else toastSuccess("If that email has an account, a reset link is on its way");
+    };
 
     return (
         <KeyboardAvoidingView style={GlobalStyles.container} behavior={Platform.OS === "ios" ? "padding" : "height"}>
@@ -22,6 +50,7 @@ const LoginScreen = () => {
                     keyboardType="email-address"
                     autoCapitalize="none"
                     autoCorrect={false}
+                    autoComplete="email"
                 />
             </View>
             <View style={styles.inputView}>
@@ -30,52 +59,16 @@ const LoginScreen = () => {
                     onChangeText={(userPassword: string) => setPassword(userPassword)}
                     placeholderText="Password"
                     secureTextEntry={true}
+                    autoComplete="current-password"
+                    onSubmitEditing={signIn}
                 />
             </View>
-            <FormButton
-                buttonTitle="Sign In"
-                onPress={async () => {
-                    if (!email || !password) {
-                        toastError("Please enter all fields.");
-                        return;
-                    }
-                    const { error } = await supabase.auth.signInWithPassword({ email, password });
-                    if (error) {
-                        // quickly check to see if email exists in users table
-                        const { data: userdata, error: usererror } = await supabase
-                            .from("users")
-                            .select("email")
-                            .eq("email", email);
-                        if (usererror) {
-                            console.error("Error fetching user data:", usererror);
-                            toastError("Error signing in, please try again later.");
-                            return;
-                        }
-                        if (userdata.length !== 0) toastError("Invalid login credentials!");
-                        else toastError("No user with that email exists.");
-                        return;
-                    }
-                    console.log("Signed in!");
-                    // Proceed with the normal flow
-                    // router.replace("/(tabs)");
-                }}
-            />
-            {/* <TouchableOpacity style={styles.forgotButton} onPress={async() => {
-        if (email === "") {
-          Alert.alert("Please enter your email address.")
-        } else {
-          const { data, error } = await supabase.auth.resetPasswordForEmail(email)
-          if (error) {
-            console.log(error)
-            Alert.alert("There was an error sending the password reset email.")
-          } else {
-            console.log(data)
-            Alert.alert("Password reset email sent.")
-          }
-        }
-      }}>
-        <Text style={[styles.navButtonText, {color: GlobalStyles.colorSet.accent1}]}>Forgot Password?</Text>
-      </TouchableOpacity> */}
+            <FormButton buttonTitle={submitting ? "Signing in..." : "Sign In"} disabled={submitting} onPress={signIn} />
+            <TouchableOpacity style={styles.forgotButton} onPress={resetPassword}>
+                <Text style={[styles.navButtonText, { color: colorSet.secondary6, fontSize: 16 }]}>
+                    Forgot Password?
+                </Text>
+            </TouchableOpacity>
             <TouchableOpacity style={styles.forgotButton} onPress={() => router.replace("/email-signup")}>
                 <Text style={[styles.navButtonText, { color: colorSet.accent1 }]}>
                     Don't have an account? Create here
@@ -92,12 +85,13 @@ const styles = StyleSheet.create({
         backgroundColor: "#FFFFFF",
         borderRadius: 30,
         width: "70%",
+        maxWidth: 360,
         height: 45,
         marginBottom: 20,
         alignItems: "center",
     },
     forgotButton: {
-        marginTop: 30,
+        marginTop: 24,
     },
     navButtonText: {
         fontSize: 18,
