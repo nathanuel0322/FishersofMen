@@ -1,4 +1,4 @@
-import { StyleSheet } from "react-native";
+import { StyleSheet, ViewStyle } from "react-native";
 
 export const colorSet = {
     background: "#0A0B14",
@@ -17,6 +17,22 @@ export const colorSet = {
     cyan6: "#13A8A8",
     blue6: "#177DDC",
 };
+
+// Shared by the tab layout and showNavBar so the bar looks the same after being hidden.
+export const tabBarStyle: ViewStyle = {
+    display: "flex",
+    position: "absolute",
+    left: "10%",
+    right: "10%",
+    alignSelf: "center",
+    elevation: 24,
+    backgroundColor: colorSet.primary1,
+    borderTopWidth: 0,
+    borderTopColor: "transparent",
+};
+
+// Leaves room for the floating tab bar at the bottom of scrollable tab screens.
+export const TAB_BAR_CLEARANCE = 110;
 
 export const GlobalStyles = StyleSheet.create({
     TextInput: {

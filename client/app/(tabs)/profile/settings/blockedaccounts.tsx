@@ -1,67 +1,55 @@
 import React, { useContext, useEffect, useState } from "react";
-import { Text, View, StyleSheet, TouchableOpacity, ScrollView, useWindowDimensions } from "react-native";
-import { BlurView } from "expo-blur";
+import { ActivityIndicator, Text, View, StyleSheet, ScrollView, useWindowDimensions } from "react-native";
 import { AuthContext } from "../../../../components/authentication/AuthProvider";
-import { supabase } from "../../../../supabase";
 import SettingsStackHeader from "../../../../components/settings/SettingsStackHeader";
-import { colorSet } from "../../../../components/GlobalStyles";
+import { errorMessage, toastError, toastSuccess } from "../../../../components/GlobalFunctions";
+import { displayName } from "../../../../components/data/profiles";
+import { listBlocked, unblock } from "../../../../components/data/social";
+import { Profile } from "../../../../components/types";
+import UserRow from "../../../../components/people/UserRow";
+import Button from "../../../../components/ui/Button";
 
 export default function BlockedAccounts() {
-    const { height, width } = useWindowDimensions();
-    const [blockedusers, setBlockedUsers] = useState([]);
+    const { height } = useWindowDimensions();
+    const [blockedusers, setBlockedUsers] = useState<Profile[] | null>(null);
     const { user } = useContext(AuthContext);
 
     useEffect(() => {
         if (!user) return;
-        (async () => {
-            const { data, error } = await supabase.from("users").select("blocked").eq("email", user.email).single();
-            if (error) console.error(error);
-            else {
-                console.log("blocked users: ", data.blocked);
-                if (data.blocked !== null && data.blocked.length) setBlockedUsers(data.blocked);
-            }
-        })();
-    }, []);
+        listBlocked(user.id)
+            .then(setBlockedUsers)
+            .catch((e) => {
+                toastError(errorMessage(e));
+                setBlockedUsers([]);
+            });
+    }, [user?.id]);
+
+    const unblockUser = async (profile: Profile) => {
+        if (!user) return;
+        try {
+            await unblock(user.id, profile.id);
+            setBlockedUsers((prev) => prev?.filter((p) => p.id !== profile.id) ?? null);
+            toastSuccess(`Unblocked ${displayName(profile)}`);
+        } catch (e) {
+            toastError(errorMessage(e));
+        }
+    };
 
     return (
         <View className="!bg-primary1 h-full">
-            <SettingsStackHeader currentPage={"Blocked Accounts"} navtoPage={"Privacy"} hideRightButton={true} />
-            {blockedusers.length !== 0 ? (
-                <ScrollView style={{ height: height * 0.708 }}>
-                    {blockedusers.map((item, key) => (
-                        <View key={key} style={[blockedstyles.blockedviews, { paddingTop: 17, paddingBottom: 24 }]}>
-                            {item[0]}
-                            <View style={{ marginLeft: 14 }}>
-                                <Text style={[blockedstyles.blockedviewstext, { fontSize: 16, paddingBottom: 8 }]}>
-                                    {item[1]}
-                                </Text>
-                                <Text style={[blockedstyles.blockedviewstext, { fontSize: 14 }]}>{item[2]}</Text>
-                            </View>
-                            <TouchableOpacity
-                                onPress={() => console.log("Unblocked!")}
-                                style={{
-                                    overflow: "hidden",
-                                    width: width * 0.242666667,
-                                    height: height * 0.0492610837,
-                                    borderRadius: 15,
-                                    marginLeft: "auto",
-                                }}
-                            >
-                                <BlurView
-                                    intensity={5}
-                                    style={{
-                                        backgroundColor: colorSet.neutral11,
-                                        borderRadius: 15,
-                                        width: width * 0.242666667,
-                                        height: height * 0.0492610837,
-                                        alignItems: "center",
-                                        justifyContent: "center",
-                                    }}
-                                >
-                                    <Text style={{ color: "white", fontSize: 14 }}>Unblock</Text>
-                                </BlurView>
-                            </TouchableOpacity>
-                        </View>
+            <SettingsStackHeader currentPage={"Blocked Accounts"} hideRightButton={true} />
+            {blockedusers === null ? (
+                <ActivityIndicator size="large" style={{ marginTop: height * 0.2 }} />
+            ) : blockedusers.length !== 0 ? (
+                <ScrollView>
+                    {blockedusers.map((item) => (
+                        <UserRow
+                            key={item.id}
+                            profile={item}
+                            right={
+                                <Button small variant="secondary" title="Unblock" onPress={() => unblockUser(item)} />
+                            }
+                        />
                     ))}
                 </ScrollView>
             ) : (
@@ -95,18 +83,5 @@ const blockedstyles = StyleSheet.create({
 
     blockedviewstext: {
         color: "white",
-    },
-
-    aboutbutton: {
-        flexDirection: "row",
-        marginLeft: 24,
-        alignItems: "center",
-        paddingVertical: 32,
-    },
-
-    abouttext: {
-        color: "white",
-        fontSize: 18,
-        marginLeft: 9,
     },
 });

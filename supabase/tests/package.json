@@ -1,0 +1,11 @@
+{
+    "name": "fishersofmen-db-tests",
+    "private": true,
+    "type": "module",
+    "scripts": {
+        "test": "node migration.test.mjs ../migrations/20261020000000_social_and_church_management.sql"
+    },
+    "devDependencies": {
+        "@electric-sql/pglite": "0.2.17"
+    }
+}

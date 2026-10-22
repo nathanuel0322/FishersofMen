@@ -18,6 +18,7 @@ const styles = StyleSheet.create({
     buttonContainer: {
         marginTop: 10,
         width: "80%",
+        maxWidth: 360,
         backgroundColor: colorSet.primary4,
         padding: 10,
         alignItems: "center",

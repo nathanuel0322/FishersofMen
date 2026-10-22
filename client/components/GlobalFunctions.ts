@@ -1,11 +1,12 @@
 import { supabase } from "../supabase";
 import { Buffer } from "buffer";
-import { Platform } from "react-native";
+import { Alert, Linking, Platform } from "react-native";
 import Rusha from "rusha";
 import Toast from "react-native-toast-message";
 import { NavigationProp, NavigationState } from "@react-navigation/native";
-import { colorSet } from "./GlobalStyles";
+import { tabBarStyle } from "./GlobalStyles";
 import * as ImagePicker from "expo-image-picker";
+import { Church } from "./types";
 
 let toast: typeof import("react-hot-toast").toast;
 
@@ -25,39 +26,17 @@ export const showNavBar = (
     navigation: Omit<NavigationProp<ReactNavigation.RootParamList>, "getState"> & {
         getState(): NavigationState | undefined;
     },
-    screen_width: number
-) => {
-    navigation.setOptions({
-        tabBarStyle: {
-            display: "flex",
-            position: "absolute",
-            bottom: 25,
-            left: 20,
-            right: 20,
-            elevation: 24,
-            backgroundColor: colorSet.primary1,
-            borderRadius: 25,
-            height: 70,
-            width: screen_width * 0.914666667,
-            shadowOffset: {
-                width: 0,
-                height: 12,
-            },
-            shadowOpacity: 0.58,
-            shadowRadius: 16.0,
-            opacity: 1,
-        },
-    });
-};
+    _screen_width?: number
+) => navigation.setOptions({ tabBarStyle });
 
 function base64ToUint8Array(base64: string) {
-  const binary = atob(base64);
-  const len = binary.length;
-  const bytes = new Uint8Array(len);
-  for (let i = 0; i < len; i++) {
-    bytes[i] = binary.charCodeAt(i);
-  }
-  return bytes;
+    const binary = atob(base64);
+    const len = binary.length;
+    const bytes = new Uint8Array(len);
+    for (let i = 0; i < len; i++) {
+        bytes[i] = binary.charCodeAt(i);
+    }
+    return bytes;
 }
 
 // const uploadUrl = await uploadFileToBackblaze(
@@ -71,23 +50,22 @@ export const uploadFileToBackblaze = async (
     replace: boolean
 ) => {
     try {
-        console.log("replace:", replace);
-        // Convert the image data from Base64 to binary
+        // Convert the image data from Base64 -> Uint8Array
         const base64 = result.assets![0].base64 as string;
-        
-// Convert the image data from Base64 -> Uint8Array
-const binaryImage = base64ToUint8Array(base64);
+        const binaryImage = base64ToUint8Array(base64);
 
         let body: Uint8Array | Blob;
 
         if (Platform.OS === "web") {
             body = binaryImage;
         } else {
-            body = new Blob([binaryImage.buffer], { type: "image/jpeg" });
+            body = new Blob([binaryImage.buffer as ArrayBuffer], { type: "image/jpeg" });
         }
 
         // Get the SHA-1 digest of the binary image data
-        const digest = Rusha.createHash().update(binaryImage).digest("hex");
+        const digest = Rusha.createHash()
+            .update(binaryImage.buffer as ArrayBuffer)
+            .digest("hex");
 
         const {
             data: { user },
@@ -133,19 +111,21 @@ const binaryImage = base64ToUint8Array(base64);
             let listDataJson = await listData.json();
             console.log("listDataJson:", listDataJson);
 
-            // delete file
-            console.log("fileName:", fileName, "fileId:", listDataJson.files[0].fileId);
-            const deleteResponse = await fetch(`https://fishers-of-men.onrender.com/deletefile`, {
-                method: "POST",
-                headers: { "Content-Type": "application/json" },
-                body: JSON.stringify({
-                    fileName: fileName,
-                    fileId: listDataJson.files[0].fileId,
-                }),
-            });
-            if (!deleteResponse.ok) {
-                console.error("Failed to delete file:", deleteResponse.status);
-                throw new Error("Failed to delete file");
+            // delete file (it may already be gone if an earlier upload failed partway)
+            const existingFile = listDataJson.files?.[0];
+            if (existingFile) {
+                const deleteResponse = await fetch(`https://fishers-of-men.onrender.com/deletefile`, {
+                    method: "POST",
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify({
+                        fileName: fileName,
+                        fileId: existingFile.fileId,
+                    }),
+                });
+                if (!deleteResponse.ok) {
+                    console.error("Failed to delete file:", deleteResponse.status);
+                    throw new Error("Failed to delete file");
+                }
             }
         }
 
@@ -158,7 +138,7 @@ const binaryImage = base64ToUint8Array(base64);
                 "Content-Length": binaryImage.length.toString(),
                 "X-Bz-Content-Sha1": digest,
             },
-            body,
+            body: body as BodyInit,
         });
 
         if (uploadResponse.ok) {
@@ -237,3 +217,59 @@ export function toastError(message: string) {
 export const prettyPrint = (obj: any) => {
     console.log(JSON.stringify(obj, null, 2));
 };
+
+export const CHURCH_PLACEHOLDER_IMAGE =
+    "https://maps.gstatic.com/mapfiles/place_api/icons/v1/png_71/worship_general-71.png";
+
+export const churchPhotoUrl = (church: Pick<Church, "photo_name">, maxWidth = 400) =>
+    church.photo_name
+        ? `https://places.googleapis.com/v1/${church.photo_name}/media?maxWidthPx=${maxWidth}&key=${process.env.EXPO_PUBLIC_API_GOOGLE_API_KEY}`
+        : CHURCH_PLACEHOLDER_IMAGE;
+
+export const openDirections = (church: Pick<Church, "lat" | "lng" | "name">) => {
+    const url = Platform.select({
+        ios: `maps://app?saddr=CURRENT_LOCATION&daddr=${church.lat},${church.lng}&q=${encodeURIComponent(
+            church.name
+        )}&dirflg=d`,
+        android: `geo:${church.lat},${church.lng}?q=${church.lat},${church.lng}(${encodeURIComponent(church.name)})`,
+        default: `https://www.google.com/maps/dir/?api=1&destination=${church.lat},${church.lng}`,
+    });
+    Linking.openURL(url).catch(() =>
+        Linking.openURL(`https://www.google.com/maps/dir/?api=1&destination=${church.lat},${church.lng}`)
+    );
+};
+
+export const openExternal = (url: string) => {
+    const withScheme = /^[a-z]+:/i.test(url) ? url : `https://${url}`;
+    Linking.openURL(withScheme).catch(() => toastError("Couldn't open that link"));
+};
+
+// Alert.alert has no buttons on web, so fall back to the browser's confirm dialog there.
+export function confirmAction(
+    title: string,
+    message: string,
+    { confirmText = "OK", destructive = false }: { confirmText?: string; destructive?: boolean } = {}
+): Promise<boolean> {
+    if (Platform.OS === "web") return Promise.resolve(window.confirm(message ? `${title}\n\n${message}` : title));
+    return new Promise((resolve) =>
+        Alert.alert(title, message, [
+            { text: "Cancel", style: "cancel", onPress: () => resolve(false) },
+            { text: confirmText, style: destructive ? "destructive" : "default", onPress: () => resolve(true) },
+        ])
+    );
+}
+
+export const errorMessage = (e: unknown) => (e instanceof Error ? e.message : "Something went wrong");
+
+// Great-circle distance in miles.
+export function distanceMiles(a: { latitude: number; longitude: number }, b: { latitude: number; longitude: number }) {
+    const toRad = (deg: number) => (deg * Math.PI) / 180;
+    const dLat = toRad(b.latitude - a.latitude);
+    const dLng = toRad(b.longitude - a.longitude);
+    const h =
+        Math.sin(dLat / 2) ** 2 + Math.cos(toRad(a.latitude)) * Math.cos(toRad(b.latitude)) * Math.sin(dLng / 2) ** 2;
+    return 3958.8 * 2 * Math.asin(Math.sqrt(h));
+}
+
+export const formatMiles = (miles: number) =>
+    miles < 0.1 ? "< 0.1 mi" : `${miles < 10 ? miles.toFixed(1) : Math.round(miles)} mi`;
