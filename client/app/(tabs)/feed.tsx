@@ -1,141 +1,160 @@
-import { useContext, useEffect, useState } from "react";
-import { supabase } from "../../supabase";
-import { ActivityIndicator, Text, TouchableOpacity, View } from "react-native";
+import { useCallback, useContext, useEffect, useMemo, useState } from "react";
+import { ActivityIndicator, FlatList, RefreshControl, Text, TouchableOpacity, View } from "react-native";
+import { router, useFocusEffect, useNavigation } from "expo-router";
+import { Ionicons } from "@expo/vector-icons";
+import { supabase } from "@/supabase";
 import { AuthContext } from "@/components/authentication/AuthProvider";
-import { formatDistanceToNow } from "date-fns";
-import Foundation from "@expo/vector-icons/Foundation";
-import FontAwesome from "@expo/vector-icons/FontAwesome";
-import { GlobalStyles } from "@/components/GlobalStyles";
+import { colorSet } from "@/components/GlobalStyles";
+import { toastError } from "@/components/GlobalFunctions";
+import FormButton from "@/components/FormButton";
+import PostCard from "@/components/feed/PostCard";
+import { fetchPosts, Post } from "@/components/feed/posts";
 
-export interface Post {
-    id: number;
-    created_at: string;
-    user_id: string;
-    church_id: string;
-    title: string;
-    body: string;
-    comments: { id: number; post_id: string; user_id: string; content: string; created_at: string }[];
-    likes: number;
-}
+type Sort = "New" | "Top";
 
 export default function Feed() {
     const { user } = useContext(AuthContext);
+    const navigation = useNavigation();
+    const churchId = user?.church_id ?? null;
     const [posts, setPosts] = useState<Post[]>([]);
-    const [filter, setFilter] = useState("New");
+    const [sort, setSort] = useState<Sort>("New");
     const [loading, setLoading] = useState(true);
+    const [refreshing, setRefreshing] = useState(false);
+
+    const load = useCallback(async () => {
+        if (!user || !churchId) return;
+        try {
+            setPosts(await fetchPosts(user.id, { churchId }));
+        } catch (error) {
+            console.warn(error);
+            toastError("Couldn't load the feed. Pull down to try again.");
+        } finally {
+            setLoading(false);
+            setRefreshing(false);
+        }
+    }, [user?.id, churchId]);
+
+    // Reload on focus so new posts and comments made elsewhere show up.
+    useFocusEffect(
+        useCallback(() => {
+            load();
+        }, [load])
+    );
 
     useEffect(() => {
-        const fetchPosts = async () => {
-            // get posts from the church the user is a part of
-            const { data, error } = await supabase
-                .from("posts")
-                .select("*, users(imgurl,username)")
-                .eq("church_id", user?.church_id)
-                .order("created_at", { ascending: false })
-                .limit(10);
-            if (error) {
-                console.error("Error fetching posts:", error);
-                setLoading(false);
-                return;
-            }
-            console.log("posts data:", data);
-            const checked_posts_data = data as unknown as Post[];
-            setPosts(checked_posts_data);
-            setLoading(false);
-        };
-
-        fetchPosts();
-
+        if (!churchId) return;
         supabase
-            .channel("room1")
-            .on("postgres_changes", { event: "*", schema: "public", table: "posts" }, async (payload) => {
-                console.log("Change received!", payload);
-                await fetchPosts();
-            })
+            .from("churches")
+            .select("name")
+            .eq("id", churchId)
+            .single()
+            .then(({ data }) => data && navigation.setOptions({ title: data.name }));
+        const channel = supabase
+            .channel(`church-${churchId}-posts`)
+            .on("postgres_changes", { event: "*", schema: "public", table: "posts", filter: `church_id=eq.${churchId}` }, load)
             .subscribe();
-    }, []);
+        return () => {
+            supabase.removeChannel(channel);
+        };
+    }, [churchId, load]);
 
-    if (loading)
+    useEffect(() => {
+        navigation.setOptions({
+            headerRight: churchId
+                ? () => (
+                      <TouchableOpacity
+                          onPress={() => router.push("/new-post")}
+                          accessibilityLabel="New post"
+                          hitSlop={12}
+                          style={{ marginRight: 16 }}
+                      >
+                          <Ionicons name="create-outline" size={26} color={colorSet.white} />
+                      </TouchableOpacity>
+                  )
+                : undefined,
+            ...(churchId ? {} : { title: "Feed" }),
+        });
+    }, [churchId]);
+
+    const sorted = useMemo(
+        () =>
+            sort === "New"
+                ? posts
+                : [...posts].sort((a, b) => b.like_count - a.like_count || b.created_at.localeCompare(a.created_at)),
+        [posts, sort]
+    );
+
+    if (!user) return null;
+
+    if (!churchId)
         return (
-            <View style={GlobalStyles.container}>
-                <ActivityIndicator size="large" />
+            <View className="flex-1 items-center justify-center px-8 gap-4 bg-primary1">
+                <Ionicons name="people-outline" size={56} color={colorSet.secondary6} />
+                <Text className="text-white text-xl text-center font-semibold">Join a church to see its feed</Text>
+                <Text className="text-secondary6 text-base text-center">
+                    Find your church on the map, open it, and tap "Make This My Church".
+                </Text>
+                <FormButton buttonTitle="Find a Church" onPress={() => router.navigate("/maps")} />
             </View>
         );
 
-    if (!user?.church_id)
+    if (loading)
         return (
-            <View style={GlobalStyles.container}>
-                <Text className="text-center px-6 text-white text-2xl">
-                    You are not part of a church. Please join a church to see the feed.
-                </Text>
+            <View className="flex-1 items-center justify-center bg-primary1">
+                <ActivityIndicator size="large" color={colorSet.white} />
             </View>
         );
 
     return (
-        <View className="w-full">
-            <View className="!flex-row justify-between !items-center gap-[1vw] my-[8vh]">
-                {["New", "Top"].map((tab, index) => (
-                    <TouchableOpacity
-                        key={index}
-                        className="px-3 rounded-full"
-                        onPress={() => setFilter(tab)}
-                        style={{
-                            backgroundColor: filter === tab ? "#1682FD" : "#EAEAEA",
-                        }}
-                    >
-                        <Text style={{ color: filter === tab ? "white" : "#808080" }}>{tab}</Text>
-                    </TouchableOpacity>
-                ))}
-            </View>
-            <View className="gap-[5vh]">
-                {posts
-                    // if filter is New, sort by date in descending order (supabase returns "created_at" as timestamptz)
-                    // if filter is Top, sort by likes in descending order
-                    .sort((a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime())
-                    .map((post, index) => (
-                        <View
-                            key={index}
-                            className="flex flex-col gap-[1.5vh] customshadow p-6 !items-start rounded-md w-full"
+        <FlatList
+            className="bg-primary1"
+            contentContainerClassName="px-4 pb-8 gap-4"
+            data={sorted}
+            keyExtractor={(post) => post.id.toString()}
+            refreshControl={
+                <RefreshControl
+                    refreshing={refreshing}
+                    tintColor={colorSet.white}
+                    onRefresh={() => {
+                        setRefreshing(true);
+                        load();
+                    }}
+                />
+            }
+            ListHeaderComponent={
+                <View className="flex-row gap-2 pt-2">
+                    {(["New", "Top"] as Sort[]).map((option) => (
+                        <TouchableOpacity
+                            key={option}
+                            onPress={() => setSort(option)}
+                            className="px-4 py-1.5 rounded-full"
+                            style={{ backgroundColor: sort === option ? colorSet.primary4 : colorSet.neutral11 }}
+                            accessibilityState={{ selected: sort === option }}
                         >
-                            <View className="!flex-row justify-between w-full">
-                                <View className="gap-[1vw] !flex-row items-center forumicontext">
-                                    <img
-                                        // src={post.}
-                                        className="h-[8vh]"
-                                        alt="Profile"
-                                        // onError={(e) => {
-                                        //     e.target.onerror = null;
-                                        //     e.target.src = "https://cdn-icons-png.flaticon.com/512/64/64572.png";
-                                        // }}
-                                    />
-                                    <View className="flex flex-col !items-start">
-                                        {/* <Text>{post.user_name}</Text> */}
-                                        <Text className="text-xs" style={{ color: "#808080" }}>
-                                            {formatDistanceToNow(new Date(post.created_at), { addSuffix: true })}
-                                        </Text>
-                                    </View>
-                                </View>
-                                {/* <TouchableOpacity>
-                                    <BsThreeDotsVertical size={20} color={GlobalStyles.subtitle} />
-                                </TouchableOpacity> */}
-                            </View>
-                            <Text className="font-bold text-left">{post.title}</Text>
-                            <Text className="text-left">{post.body}</Text>
-                            <View className="!flex-row justify-between w-full carddiv !items-start">
-                                <View className="!flex-row gap-[1vw] forumicons">
-                                    <View className="!flex-row text-[#808080] justify-center gap-[0.25vw]">
-                                        <Foundation name="comment" size={30} color="#808080" />
-                                        <Text>{post.comments.length}</Text>
-                                    </View>
-                                    <View className="!flex-row text-[#808080] justify-center gap-[0.25vw]">
-                                        <FontAwesome name="thumbs-up" size={30} color="#808080" />
-                                        <Text>{post.likes}</Text>
-                                    </View>
-                                </View>
-                            </View>
-                        </View>
+                            <Text className="text-white font-medium">{option}</Text>
+                        </TouchableOpacity>
                     ))}
-            </View>
-        </View>
+                </View>
+            }
+            ListEmptyComponent={
+                <View className="items-center mt-24 gap-3 px-6">
+                    <Text className="text-white text-lg text-center">No posts yet.</Text>
+                    <Text className="text-secondary6 text-center">Share a prayer request, a testimony, or an encouragement.</Text>
+                    <FormButton buttonTitle="Write the First Post" onPress={() => router.push("/new-post")} />
+                </View>
+            }
+            renderItem={({ item }) => (
+                <PostCard
+                    post={item}
+                    currentUserId={user.id}
+                    onChange={(updated) => setPosts((current) => current.map((p) => (p.id === updated.id ? updated : p)))}
+                    onRemove={() =>
+                        setPosts((current) =>
+                            current.filter((p) => p.id !== item.id && (item.user_id === user.id || p.user_id !== item.user_id))
+                        )
+                    }
+                />
+            )}
+        />
     );
 }

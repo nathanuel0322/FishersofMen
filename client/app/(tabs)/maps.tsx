@@ -1,269 +1,305 @@
-import React, { createRef, useContext, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
-    Dimensions,
-    ScrollView,
+    ActivityIndicator,
+    FlatList,
+    Keyboard,
+    Linking,
+    Pressable,
     StyleSheet,
+    Text,
     TouchableOpacity,
     View,
     useWindowDimensions,
-    Image,
-    Text,
-    Pressable,
-    ImageStyle,
-    Animated,
 } from "react-native";
-import ProfileIcon from "../../assets/icons/profile.svg";
-import { FontAwesome } from "@expo/vector-icons";
+import MapView, { Marker, Region } from "react-native-maps";
+import * as Location from "expo-location";
 import { router } from "expo-router";
-import MapView from "react-native-maps";
-import { AuthContext, Church } from "@/components/authentication/AuthProvider";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { Ionicons } from "@expo/vector-icons";
+import { Church } from "@/components/authentication/AuthProvider";
 import { colorSet } from "@/components/GlobalStyles";
 import SearchBar from "@/components/maps/SearchBar";
-import ViewMap from "@/components/maps/ViewMap";
-import { FlatList } from "react-native-gesture-handler";
+import { ChurchCard } from "@/components/maps/ChurchCard";
+import { supabase } from "@/supabase";
+import { toastError } from "@/components/GlobalFunctions";
 
-const { width, height } = Dimensions.get("window");
+// New York City until the user's location is known.
+const DEFAULT_REGION: Region = { latitude: 40.73061, longitude: -73.935242, latitudeDelta: 0.08, longitudeDelta: 0.08 };
+const CLOSE_ZOOM = { latitudeDelta: 0.01, longitudeDelta: 0.01 };
+// Beyond this span there are too many churches to show at once.
+const MAX_LATITUDE_DELTA = 0.6;
+const MAX_CARDS = 30;
 
-const CARD_HEIGHT = height / 14;
-const LATITUDE_OFFSET = 0.0001;
+type Coordinates = { latitude: number; longitude: number };
+
+function distanceSquared(church: Church, from: Coordinates) {
+    const dLat = church.lat - from.latitude;
+    const dLng = (church.lng - from.longitude) * Math.cos((from.latitude * Math.PI) / 180);
+    return dLat * dLat + dLng * dLng;
+}
 
 export default function Maps() {
-    const { height, width } = useWindowDimensions();
+    const { width } = useWindowDimensions();
+    const insets = useSafeAreaInsets();
+    const mapRef = useRef<MapView>(null);
+    const listRef = useRef<FlatList<Church>>(null);
+    const [churches, setChurches] = useState<Church[]>([]);
+    const [center, setCenter] = useState<Coordinates>(DEFAULT_REGION);
+    const [tooFarOut, setTooFarOut] = useState(false);
+    const [loadingChurches, setLoadingChurches] = useState(false);
+    const [selectedId, setSelectedId] = useState<number | null>(null);
     const [search, setSearch] = useState("");
     const [searchResults, setSearchResults] = useState<Church[]>([]);
-    const [isPressableVisible, setIsPressableVisible] = useState(true);
-    const [isScrollViewVisible, setIsScrollViewVisible] = useState(true);
-    const { churches } = useContext(AuthContext);
-    const mapView = createRef<MapView>();
-    const scrollRef = useRef<FlatList>(null);
+    const fetchId = useRef(0);
+
+    const cardWidth = width * 0.78;
+    const cardGap = 12;
+
+    const goToUserLocation = useCallback(async (askPermission: boolean) => {
+        let { status } = await Location.getForegroundPermissionsAsync();
+        if (status !== "granted" && askPermission) status = (await Location.requestForegroundPermissionsAsync()).status;
+        if (status !== "granted") {
+            if (askPermission)
+                toastError("Location is off. You can turn it on for Fishers of Men in Settings.");
+            return;
+        }
+        const position = (await Location.getLastKnownPositionAsync()) ?? (await Location.getCurrentPositionAsync({}));
+        mapRef.current?.animateToRegion({ ...position.coords, latitudeDelta: 0.04, longitudeDelta: 0.04 }, 800);
+    }, []);
+
+    const loadChurches = useCallback(async (region: Region) => {
+        setCenter(region);
+        if (region.latitudeDelta > MAX_LATITUDE_DELTA) {
+            setTooFarOut(true);
+            return;
+        }
+        setTooFarOut(false);
+        setLoadingChurches(true);
+        const id = ++fetchId.current;
+        const { data, error } = await supabase
+            .from("churches")
+            .select("*")
+            .gte("lat", region.latitude - region.latitudeDelta / 2)
+            .lte("lat", region.latitude + region.latitudeDelta / 2)
+            .gte("lng", region.longitude - region.longitudeDelta / 2)
+            .lte("lng", region.longitude + region.longitudeDelta / 2)
+            .limit(300);
+        // Ignore responses that arrive after a newer pan.
+        if (id !== fetchId.current) return;
+        setLoadingChurches(false);
+        if (error) return toastError("Couldn't load churches. Check your connection.");
+        setChurches(data as Church[]);
+    }, []);
+
+    // Markers for everything in view; cards for the closest ones.
+    const nearest = useMemo(
+        () => [...churches].sort((a, b) => distanceSquared(a, center) - distanceSquared(b, center)).slice(0, MAX_CARDS),
+        [churches, center]
+    );
 
     useEffect(() => {
-        if (search === "") {
+        const index = nearest.findIndex((church) => church.id === selectedId);
+        if (index >= 0) listRef.current?.scrollToIndex({ index, animated: true, viewPosition: 0.5 });
+    }, [selectedId, nearest]);
+
+    useEffect(() => {
+        const query = search.trim();
+        if (!query) {
             setSearchResults([]);
-        } else {
+            return;
+        }
+        const timeout = setTimeout(async () => {
+            const { data, error } = await supabase
+                .from("churches")
+                .select("*")
+                .or(`name.ilike.%${query.replace(/[%,()]/g, "")}%,formatted_address.ilike.%${query.replace(/[%,()]/g, "")}%`)
+                .limit(20);
+            if (error) return toastError("Search failed. Please try again.");
             setSearchResults(
-                churches.filter((church) => containsAllLetters(church.name.toLowerCase(), search.toLowerCase()))
+                (data as Church[]).sort((a, b) => distanceSquared(a, center) - distanceSquared(b, center))
             );
-        }
-        // If searchResults is not empty, set isPressableVisible to true
-        if (searchResults.length !== 0) {
-            setIsPressableVisible(true);
-        }
+        }, 250);
+        return () => clearTimeout(timeout);
     }, [search]);
 
-    useEffect(() => {
-        if (searchResults.length > 0) {
-            setIsScrollViewVisible(true);
-        }
-    }, [searchResults]);
-
-    function containsAllLetters(word: string, search: string) {
-        let letters = Array.from(search);
-        return letters.every((letter) => word.includes(letter));
-    }
-
-    const onMarkerandCardPress = (marker: Church, index: number) => {
-        setIsPressableVisible(false);
-        setIsScrollViewVisible(false);
-        if (!mapView.current || !scrollRef.current) return;
-
-        mapView.current.animateToRegion(
-            {
-                latitude: marker.lat - LATITUDE_OFFSET,
-                longitude: marker.lng,
-                latitudeDelta: 0.004757,
-                longitudeDelta: 0.006866,
-            },
-            1000
-        );
-
-        // Use the provided index, or find it in the churches array
-        const targetIndex = index !== undefined ? index : churches.findIndex((church) => church.name === marker.name);
-
-        console.log("scrolling to:", targetIndex, "of", churches.length, "churches");
-
-        // Ensure index is valid before scrolling
-        if (targetIndex >= 0 && targetIndex < churches.length && scrollRef.current) {
-            try {
-                scrollRef.current.scrollToIndex({
-                    index: targetIndex,
-                    animated: true,
-                    // viewPosition: 0.5,
-                });
-            } catch (error) {
-                console.error("Error scrolling to index:", error);
-                // Fallback to scrollToOffset
-                const estimatedOffset = targetIndex * (height / 3 - 50 + 40); // CARD_WIDTH + margin
-                scrollRef.current.scrollToOffset({
-                    offset: estimatedOffset,
-                    animated: true,
-                });
-            }
-        }
+    const focusChurch = (church: Church) => {
+        Keyboard.dismiss();
+        setSearch("");
+        setSelectedId(church.id);
+        mapRef.current?.animateToRegion({ latitude: church.lat, longitude: church.lng, ...CLOSE_ZOOM }, 800);
     };
 
+    const openChurch = (church: Church) => router.push({ pathname: "/church/[id]", params: { id: church.id } });
+
     return (
-        <View className="flex-1 absolute bg-primary1">
-            <View
-                style={{
-                    flex: 1,
-                    width: width - 41,
-                    height: 55,
-                    flexDirection: "row",
-                    marginHorizontal: 18,
-                    paddingHorizontal: -5,
-                    gap: 8,
-                    alignItems: "center",
-                    justifyContent: "space-between",
+        <View style={{ flex: 1, backgroundColor: colorSet.primary1 }}>
+            <MapView
+                ref={mapRef}
+                style={StyleSheet.absoluteFill}
+                initialRegion={DEFAULT_REGION}
+                onRegionChangeComplete={loadChurches}
+                onMapReady={() => {
+                    loadChurches(DEFAULT_REGION);
+                    goToUserLocation(true);
                 }}
-                className="my-[2vh]"
+                userInterfaceStyle="dark"
+                showsUserLocation
+                showsMyLocationButton={false}
+                showsCompass={false}
+                showsPointsOfInterests={false}
+                onPress={() => Keyboard.dismiss()}
             >
-                {isPressableVisible && searchResults.length !== 0 && (
-                    <Pressable
-                        style={{
-                            position: "absolute",
-                            top: 0,
-                            bottom: 0,
-                            left: -18,
-                            right: 0,
-                            backgroundColor: "rgba(0, 0, 0, 0.5)",
-                            zIndex: 10,
-                            height: height,
-                            width: width,
-                        }}
-                        onPress={() => {
-                            setSearchResults([]);
-                            setIsPressableVisible(false);
-                        }}
-                    ></Pressable>
-                )}
-                <TouchableOpacity
-                    style={{
-                        flex: 1,
-                        borderRadius: 18,
-                        backgroundColor: colorSet.neutral11,
-                        alignItems: "center",
-                        justifyContent: "center",
-                        height: "100%",
-                    }}
-                    onPress={() => router.push("/profile")}
-                >
-                    <ProfileIcon width={20} height={20} style={{ marginHorizontal: 4 }} />
-                </TouchableOpacity>
-                <View style={{ flex: 5, zIndex: 20 }} id="search">
-                    <SearchBar
-                        search={search}
-                        setSearch={setSearch}
-                        onPressFunc={() => {
-                            setIsScrollViewVisible(true);
-                        }}
+                {churches.map((church) => (
+                    <Marker
+                        key={`${church.id}-${church.id === selectedId}`}
+                        coordinate={{ latitude: church.lat, longitude: church.lng }}
+                        title={church.name}
+                        description={church.formatted_address ?? undefined}
+                        pinColor={church.id === selectedId ? colorSet.primary4 : colorSet.cyan6}
+                        onPress={() => setSelectedId(church.id)}
+                        onCalloutPress={() => openChurch(church)}
                     />
-                    {isScrollViewVisible && searchResults.length !== 0 && (
-                        <ScrollView
-                            style={{
-                                flexDirection: "column",
-                                position: "absolute",
-                                marginTop: height * 0.075,
-                                width: "100%",
-                                maxHeight: height * 0.8,
-                            }}
-                        >
-                            {searchResults.map((church, key) => (
-                                <TouchableOpacity
-                                    key={key}
-                                    style={styles.card}
-                                    onPress={() =>
-                                        // navigation.navigate('ChurchDetails', { church: church })
-                                        onMarkerandCardPress(church, key)
-                                    }
-                                >
-                                    {/* if photo  reference is undefined, use icon, which is a square, so also alter styles */}
-                                    <Image
-                                        source={{
-                                            uri: church.photo_name
-                                                ? `https://places.googleapis.com/v1/${church.photo_name}/media?maxWidthPx=400&key=${process.env.EXPO_PUBLIC_API_GOOGLE_API_KEY}`
-                                                : "https://maps.gstatic.com/mapfiles/place_api/icons/v1/png_71/worship_general-71.png",
-                                        }}
-                                        style={
-                                            church.photo_name
-                                                ? (styles.cardImage as ImageStyle)
-                                                : ([
-                                                      styles.cardImage,
-                                                      {
-                                                          borderRadius: 70,
-                                                          width: 40,
-                                                          height: 40,
-                                                          flex: 1,
-                                                          marginLeft: "2%",
-                                                      },
-                                                  ] as ImageStyle[])
-                                        }
-                                        resizeMode="cover"
-                                    />
-                                    <View className="flex-[5] text-center">
-                                        <Text numberOfLines={1} className="text-sm font-bold mt-1">
-                                            {church.name}
+                ))}
+            </MapView>
+
+            <View style={[styles.topBar, { top: insets.top + 8 }]}>
+                <SearchBar search={search} setSearch={setSearch} />
+                {searchResults.length > 0 && (
+                    <View style={styles.results}>
+                        <FlatList
+                            data={searchResults}
+                            keyExtractor={(church) => church.id.toString()}
+                            keyboardShouldPersistTaps="handled"
+                            renderItem={({ item }) => (
+                                <TouchableOpacity style={styles.resultRow} onPress={() => focusChurch(item)}>
+                                    <Ionicons name="location-outline" size={18} color={colorSet.secondary6} />
+                                    <View style={{ flex: 1 }}>
+                                        <Text numberOfLines={1} className="text-white text-base font-semibold">
+                                            {item.name}
                                         </Text>
-                                        <Text numberOfLines={1} className="text-xs text-gray-500">
-                                            {church.formatted_address}
-                                        </Text>
+                                        {item.formatted_address && (
+                                            <Text numberOfLines={1} className="text-secondary6 text-xs">
+                                                {item.formatted_address}
+                                            </Text>
+                                        )}
                                     </View>
                                 </TouchableOpacity>
-                            ))}
-                        </ScrollView>
+                            )}
+                        />
+                    </View>
+                )}
+            </View>
+
+            <TouchableOpacity
+                accessibilityLabel="Show my location"
+                style={[styles.locateButton, { top: insets.top + 72 }]}
+                onPress={() => goToUserLocation(true)}
+            >
+                <Ionicons name="navigate" size={22} color={colorSet.white} />
+            </TouchableOpacity>
+
+            {(tooFarOut || loadingChurches) && (
+                <View style={[styles.status, { top: insets.top + 76 }]}>
+                    {loadingChurches ? (
+                        <ActivityIndicator color={colorSet.white} />
+                    ) : (
+                        <Text className="text-white text-sm">Zoom in to see churches</Text>
                     )}
                 </View>
-                <TouchableOpacity
-                    style={{
-                        flex: 1,
-                        borderRadius: 18,
-                        backgroundColor: colorSet.neutral11,
-                        alignItems: "center",
-                        justifyContent: "center",
-                        height: "100%",
-                    }}
-                    onPress={() => router.push("/(tabs)/feed")}
-                >
-                    <FontAwesome name="globe" size={24} color="white" />
-                </TouchableOpacity>
-            </View>
-            <View
-                style={{
-                    bottom: 0,
-                    zIndex: 1,
-                }}
-            >
-                <ViewMap mapView={mapView} scrollRef={scrollRef} onMarkerandCardPress={onMarkerandCardPress} />
+            )}
+
+            <View style={styles.bottom}>
+                <Pressable style={{ alignSelf: "flex-end" }} onPress={() => Linking.openURL("https://www.openstreetmap.org/copyright")}>
+                    <Text style={styles.attribution}>Church data © OpenStreetMap contributors</Text>
+                </Pressable>
+                {nearest.length > 0 && (
+                    <FlatList
+                        ref={listRef}
+                        horizontal
+                        data={nearest}
+                        keyExtractor={(church) => church.id.toString()}
+                        showsHorizontalScrollIndicator={false}
+                        snapToInterval={cardWidth + cardGap}
+                        decelerationRate="fast"
+                        contentContainerStyle={{ paddingHorizontal: (width - cardWidth) / 2, gap: cardGap }}
+                        getItemLayout={(_, index) => ({
+                            length: cardWidth + cardGap,
+                            offset: (cardWidth + cardGap) * index,
+                            index,
+                        })}
+                        onMomentumScrollEnd={(e) => {
+                            const index = Math.round(e.nativeEvent.contentOffset.x / (cardWidth + cardGap));
+                            const church = nearest[Math.min(Math.max(index, 0), nearest.length - 1)];
+                            if (church) setSelectedId(church.id);
+                        }}
+                        renderItem={({ item }) => (
+                            <ChurchCard
+                                church={item}
+                                width={cardWidth}
+                                selected={item.id === selectedId}
+                                onPress={() => openChurch(item)}
+                            />
+                        )}
+                    />
+                )}
             </View>
         </View>
     );
 }
 
 const styles = StyleSheet.create({
-    card: {
-        padding: 10,
-        elevation: 2,
-        backgroundColor: "#FFF",
-        shadowColor: "#000",
-        shadowRadius: 5,
-        shadowOpacity: 0.3,
-        shadowOffset: { width: 2, height: -2 },
-        height: CARD_HEIGHT,
-        width: "100%",
+    topBar: {
+        position: "absolute",
+        left: 16,
+        right: 16,
+        zIndex: 10,
+    },
+    results: {
+        marginTop: 8,
+        maxHeight: 320,
+        borderRadius: 16,
+        backgroundColor: colorSet.neutral11,
         overflow: "hidden",
-        borderRadius: 12,
-        flex: 1,
+    },
+    resultRow: {
         flexDirection: "row",
         alignItems: "center",
-        justifyContent: "center",
-        columnGap: "10%",
-        marginVertical: height * 0.005,
+        gap: 10,
+        paddingHorizontal: 14,
+        paddingVertical: 12,
+        borderBottomWidth: StyleSheet.hairlineWidth,
+        borderBottomColor: colorSet.neutral12,
     },
-    cardImage: {
-        flex: 2,
-        width: "100%",
-        height: "100%",
+    locateButton: {
+        position: "absolute",
+        right: 16,
+        width: 48,
+        height: 48,
+        borderRadius: 24,
+        backgroundColor: colorSet.neutral11,
+        alignItems: "center",
+        justifyContent: "center",
+    },
+    status: {
+        position: "absolute",
         alignSelf: "center",
-        borderRadius: 12,
+        paddingHorizontal: 14,
+        paddingVertical: 8,
+        borderRadius: 16,
+        backgroundColor: "rgba(10, 11, 20, 0.85)",
+    },
+    bottom: {
+        position: "absolute",
+        left: 0,
+        right: 0,
+        bottom: 28,
+        gap: 6,
+    },
+    attribution: {
+        color: colorSet.secondary6,
+        fontSize: 10,
+        marginRight: 16,
+        textShadowColor: "black",
+        textShadowRadius: 2,
     },
 });

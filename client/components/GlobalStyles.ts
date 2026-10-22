@@ -34,8 +34,8 @@ export const GlobalStyles = StyleSheet.create({
     },
     auth_image: {
         marginBottom: 40,
-        width: "50%",
-        height: "25%",
-        borderRadius: 12,
+        width: 180,
+        height: 188,
+        borderRadius: 24,
     },
 });
