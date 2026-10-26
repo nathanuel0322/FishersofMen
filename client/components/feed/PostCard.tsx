@@ -13,14 +13,17 @@ export default function PostCard({
     currentUserId,
     onChange,
     onRemove,
+    canModerate = false,
     expanded = false,
 }: {
     post: Post;
     currentUserId: string;
     /** Called with the updated post after an optimistic like change. */
     onChange: (post: Post) => void;
-    /** Called when the post should leave the list (deleted, or its author blocked). */
-    onRemove: () => void;
+    /** Called when posts should leave the list: this one (deleted) or all of its author's (author blocked). */
+    onRemove: (scope: "post" | "author") => void;
+    /** True for admins of the post's church, who can remove anyone's post. */
+    canModerate?: boolean;
     expanded?: boolean;
 }) {
     const isOwn = post.user_id === currentUserId;
@@ -37,25 +40,37 @@ export default function PostCard({
         }
     };
 
+    const deletePost = async () => {
+        const { error } = await supabase.from("posts").delete().eq("id", post.id);
+        if (error) toastError("Couldn't delete the post.");
+        else onRemove("post");
+    };
+
     const showMenu = () => {
         if (isOwn)
             return Alert.alert("Your post", undefined, [
-                {
-                    text: "Delete Post",
-                    style: "destructive",
-                    onPress: async () => {
-                        const { error } = await supabase.from("posts").delete().eq("id", post.id);
-                        if (error) toastError("Couldn't delete the post.");
-                        else onRemove();
-                    },
-                },
+                { text: "Delete Post", style: "destructive", onPress: deletePost },
                 { text: "Cancel", style: "cancel" },
             ]);
-        if (!post.author) return;
+        if (!post.author) {
+            if (canModerate)
+                Alert.alert("Post", undefined, [
+                    { text: "Remove Post", style: "destructive", onPress: deletePost },
+                    { text: "Cancel", style: "cancel" },
+                ]);
+            return;
+        }
         const author = post.author;
         Alert.alert(`Post by @${author.username}`, undefined, [
+            ...(canModerate
+                ? [{ text: "Remove Post (Church Admin)", style: "destructive" as const, onPress: deletePost }]
+                : []),
             { text: "Report Post", onPress: () => report({ post_id: post.id, reported_user_id: author.id }) },
-            { text: `Block @${author.username}`, style: "destructive", onPress: () => confirmBlock(author, onRemove) },
+            {
+                text: `Block @${author.username}`,
+                style: "destructive",
+                onPress: () => confirmBlock(author, () => onRemove("author")),
+            },
             { text: "Cancel", style: "cancel" },
         ]);
     };

@@ -884,3 +884,8 @@ INSERT INTO public.churches (id, osm_id, name, formatted_address, lat, lng, deno
 INSERT INTO public.churches (id, osm_id, name, formatted_address, lat, lng, denomination, website, phone, photo_url, created_at) VALUES (882, 'relation/12684819', 'First African Methodist Episcopal Zion Church', '54 MacDonough Street, 11216', 40.6807275, -73.9438782, 'african_methodist_episcopal_zion', 'https://www.firstamezionny.org', '+1-718-638-3343', NULL, '2026-10-22 09:00:10.799426+00');
 INSERT INTO public.churches (id, osm_id, name, formatted_address, lat, lng, denomination, website, phone, photo_url, created_at) VALUES (883, 'relation/19823820', 'Holy Trinity Russian Orthodox Church', '400 Glenmore Avenue, Brooklyn, NY 11207', 40.6730109, -73.8956919, 'orthodox', 'https://holytrinity-church.com/', '+1-949-899-0381', NULL, '2026-10-22 09:00:10.799426+00');
 select setval(pg_get_serial_sequence('public.churches', 'id'), (select max(id) from public.churches));
+
+-- Local development only: lets the notify_moderator trigger reach the local notify-moderator function.
+-- In production these Vault secrets are created by hand (see README).
+select vault.create_secret('http://host.docker.internal:54321', 'project_url');
+select vault.create_secret('local-dev-only', 'moderator_webhook_secret');

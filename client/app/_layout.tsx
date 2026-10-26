@@ -67,7 +67,9 @@ function Routes() {
             <Stack.Screen name="index" options={{ headerShown: false }} />
             <Stack.Protected guard={!!user}>
                 <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
-                <Stack.Screen name="church/[id]" options={{ title: "" }} />
+                <Stack.Screen name="church/[id]/index" options={{ title: "" }} />
+                <Stack.Screen name="church/[id]/claim" options={{ title: "Claim Church", presentation: "modal" }} />
+                <Stack.Screen name="church/[id]/manage" options={{ title: "Manage Church" }} />
                 <Stack.Screen name="user/[id]" options={{ title: "" }} />
                 <Stack.Screen name="post/[id]" options={{ title: "Post" }} />
                 <Stack.Screen name="new-post" options={{ title: "New Post", presentation: "modal" }} />

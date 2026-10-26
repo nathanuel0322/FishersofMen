@@ -64,16 +64,29 @@ const rows = elements
 
 console.log(`Found ${rows.length} churches from OpenStreetMap.`);
 
-for (let i = 0; i < rows.length; i += 500) {
+const headers = { apikey: SUPABASE_SERVICE_ROLE_KEY, Authorization: `Bearer ${SUPABASE_SERVICE_ROLE_KEY}` };
+
+// Verified churches maintain their own details, so re-importing must not overwrite them.
+const verifiedRes = await fetch(`${SUPABASE_URL}/rest/v1/churches?verified=eq.true&osm_id=not.is.null&select=osm_id`, {
+    headers,
+});
+if (!verifiedRes.ok) {
+    console.error("Couldn't read verified churches:", verifiedRes.status, await verifiedRes.text());
+    process.exit(1);
+}
+const verified = new Set((await verifiedRes.json()).map((church) => church.osm_id));
+const updatable = rows.filter((row) => !verified.has(row.osm_id));
+if (updatable.length < rows.length) console.log(`Skipping ${rows.length - updatable.length} verified churches.`);
+
+for (let i = 0; i < updatable.length; i += 500) {
     const res = await fetch(`${SUPABASE_URL}/rest/v1/churches?on_conflict=osm_id`, {
         method: "POST",
         headers: {
-            apikey: SUPABASE_SERVICE_ROLE_KEY,
-            Authorization: `Bearer ${SUPABASE_SERVICE_ROLE_KEY}`,
+            ...headers,
             "Content-Type": "application/json",
             Prefer: "resolution=merge-duplicates,return=minimal",
         },
-        body: JSON.stringify(rows.slice(i, i + 500)),
+        body: JSON.stringify(updatable.slice(i, i + 500)),
     });
     if (!res.ok) {
         console.error("Upsert failed:", res.status, await res.text());

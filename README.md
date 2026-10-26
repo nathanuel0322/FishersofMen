@@ -28,6 +28,13 @@ EXPO_PUBLIC_SUPABASE_URL=http://127.0.0.1:54321
 EXPO_PUBLIC_SUPABASE_KEY=<anon key>
 ```
 
+Moderator emails (printed to the function log locally) need `supabase/functions/.env`, also gitignored, holding the
+local webhook secret from `supabase/seed.sql`:
+
+```
+MODERATOR_WEBHOOK_SECRET=local-dev-only
+```
+
 In one terminal, start the JavaScript bundler:
 
 ```bash
@@ -63,10 +70,35 @@ Use the local values from `npx supabase status`, or your hosted project's (Dashb
    `npx supabase link --project-ref <ref>` and `npx supabase db push`.
    In the dashboard, under Authentication → URL Configuration, set the Site URL to `fishersofmen://` and add `fishersofmen://**` to the redirect URLs.
    Import churches for the areas you're launching in.
-2. **App config.** Copy `client/.env.example` to `client/.env` and fill in the hosted project's URL and anon key.
-3. **Contact email.** Replace `support@example.com` in `client/app/legal.tsx` with an address you'll answer.
-4. **Moderation.** App Review requires acting on reports within 24 hours. Reports land in the `reports` table; check it daily in the dashboard, and delete offending posts or users there.
-5. **Privacy policy URL.** App Store Connect needs a public link. Host the text from `client/app/legal.tsx` (GitHub Pages or a Notion page works).
-6. **Build and submit** with EAS: `npx eas-cli build --platform ios --profile production`, then `npx eas-cli submit --platform ios`.
+2. **App config.** Store builds read the hosted project's URL and publishable key from `client/eas.json` (both are
+   safe to ship in the app). `client/.env` holds the same values for running against the hosted project locally;
+   `client/.env.local` (the Docker backend) overrides it during development.
+3. **Moderator emails.** Each new report and each church claim is emailed to you. (App Review requires acting on reports within 24 hours.)
+   1. Make a free account at resend.com **using the address you want these sent to**, and create an API key.
+      (Until you verify a domain with Resend, it can only send to that account's own address, which is all this needs.)
+   2. Pick a long random secret (`openssl rand -hex 32`) and set the function's secrets:
+      `npx supabase secrets set RESEND_API_KEY=<key> MODERATOR_EMAIL_TO=<your email> MODERATOR_WEBHOOK_SECRET=<secret>`
+   3. Deploy the function: `npx supabase functions deploy notify-moderator`
+   4. In the dashboard's SQL editor, tell the database where to send them (same secret as above):
+      ```sql
+      select vault.create_secret('https://<project-ref>.supabase.co', 'project_url');
+      select vault.create_secret('<secret>', 'moderator_webhook_secret');
+      ```
+   Locally the email is printed to the function log instead: `docker logs supabase_edge_runtime_FishersofMen`.
+4. **Privacy policy URL.** App Store Connect needs a public link. Host the text from `client/app/legal.tsx` (GitHub Pages or a Notion page works).
+5. **Build and submit** with EAS: `npx eas-cli build --platform ios --profile production`, then `npx eas-cli submit --platform ios`.
    The bundle identifier is `com.nathanueldixon.fishersofmen` (in `client/app.json`); change it before your first upload if you want a different one.
-7. **App privacy answers** in App Store Connect: you collect email, name, photos and user content, all linked to the user and used only for app functionality. No tracking, no ads. Location is used on-device only and isn't collected.
+6. **App privacy answers** in App Store Connect: you collect email, name, photos and user content, all linked to the user and used only for app functionality. No tracking, no ads. Location is used on-device only and isn't collected.
+
+## Moderating
+
+- **Reports:** delete the post or comment in the Table Editor, or the user under Authentication → Users.
+  A church's admins can also remove posts and comments in their own feed, and see and clear its reports under Manage Church.
+- **Church claims:** the claim email says how to confirm the person really works there (their email matches the
+  church website's domain, or call the church's listed number). Then approve or reject it in the SQL editor:
+  ```sql
+  update church_claims set status = 'approved' where id = <id>;
+  update church_claims set status = 'rejected' where id = <id>;
+  ```
+  Approving makes them an admin (the first one is the owner) and marks the church verified. The church importer
+  never overwrites verified churches, so their edits stick. To remove an admin, delete their row from `church_admins`.

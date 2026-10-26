@@ -77,23 +77,26 @@ export default function PostDetail() {
         load();
     };
 
+    const isChurchAdmin = !!post && !!user?.admin_church_ids.includes(post.church_id);
+
+    const deleteComment = async (comment: Comment) => {
+        const { error } = await supabase.from("comments").delete().eq("id", comment.id);
+        if (error) toastError("Couldn't delete the comment.");
+        else load();
+    };
+
     const showCommentMenu = (comment: Comment) => {
         if (comment.user_id === user?.id)
             return Alert.alert("Your comment", undefined, [
-                {
-                    text: "Delete Comment",
-                    style: "destructive",
-                    onPress: async () => {
-                        const { error } = await supabase.from("comments").delete().eq("id", comment.id);
-                        if (error) toastError("Couldn't delete the comment.");
-                        else load();
-                    },
-                },
+                { text: "Delete Comment", style: "destructive", onPress: () => deleteComment(comment) },
                 { text: "Cancel", style: "cancel" },
             ]);
         if (!comment.author) return;
         const author = comment.author;
         Alert.alert(`Comment by @${author.username}`, undefined, [
+            ...(isChurchAdmin
+                ? [{ text: "Remove Comment (Church Admin)", style: "destructive" as const, onPress: () => deleteComment(comment) }]
+                : []),
             { text: "Report Comment", onPress: () => report({ comment_id: comment.id, reported_user_id: author.id }) },
             { text: `Block @${author.username}`, style: "destructive", onPress: () => confirmBlock(author, load) },
             { text: "Cancel", style: "cancel" },
@@ -135,6 +138,7 @@ export default function PostDetail() {
                             expanded
                             onChange={setPost}
                             onRemove={() => router.back()}
+                            canModerate={isChurchAdmin}
                         />
                         <Text className="text-secondary6 font-semibold">
                             {comments.length === 0 ? "No comments yet" : `${comments.length} comment${comments.length === 1 ? "" : "s"}`}

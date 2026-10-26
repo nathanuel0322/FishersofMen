@@ -14,6 +14,8 @@ export interface Profile {
     private: boolean;
     favorites: number[];
     church_id: number | null;
+    /** Churches this user manages. */
+    admin_church_ids: number[];
 }
 
 export type User = SupabaseUser & Profile;
@@ -28,6 +30,9 @@ export interface Church {
     website: string | null;
     phone: string | null;
     photo_url: string | null;
+    about: string | null;
+    service_times: string | null;
+    verified: boolean;
 }
 
 interface AuthContextType {
@@ -50,10 +55,15 @@ export const AuthContext = createContext<AuthContextType>({
     logout: async () => {},
 });
 
+/** The user's profile, or null if their account no longer exists. Throws if it can't be loaded. */
 async function fetchProfile(id: string) {
-    const { data, error } = await supabase.from("users").select("*").eq("id", id).single();
-    if (error) console.error("Error fetching profile:", error);
-    return data as Profile | null;
+    const { data, error } = await supabase.from("users").select("*, church_admins(church_id)").eq("id", id).maybeSingle();
+    if (error) throw error;
+    if (!data) return null;
+    const { church_admins, ...profile } = data as Omit<Profile, "admin_church_ids"> & {
+        church_admins: { church_id: number }[];
+    };
+    return { ...profile, admin_church_ids: church_admins.map((admin) => admin.church_id) };
 }
 
 export const AuthProvider = ({ children }: React.PropsWithChildren) => {
@@ -98,12 +108,19 @@ export const AuthProvider = ({ children }: React.PropsWithChildren) => {
     useEffect(() => {
         if (!authUser) return;
         let cancelled = false;
-        fetchProfile(authUser.id).then((profile) => {
-            if (cancelled) return;
-            if (profile) setUser({ ...authUser, ...profile });
-            else toastError("Couldn't load your profile. Please try again.");
-            setLoading(false);
-        });
+        fetchProfile(authUser.id)
+            .then((profile) => {
+                if (cancelled) return;
+                if (profile) setUser({ ...authUser, ...profile });
+                // The account was deleted (e.g. from another device), so this saved session is stale.
+                else supabase.auth.signOut({ scope: "local" });
+            })
+            .catch((error) => {
+                if (cancelled) return;
+                console.error("Error fetching profile:", error);
+                toastError("Couldn't load your profile. Please try again.");
+            })
+            .finally(() => !cancelled && setLoading(false));
         return () => {
             cancelled = true;
         };
@@ -111,8 +128,12 @@ export const AuthProvider = ({ children }: React.PropsWithChildren) => {
 
     const refreshUser = useCallback(async () => {
         if (!authUser) return;
-        const profile = await fetchProfile(authUser.id);
-        if (profile) setUser({ ...authUser, ...profile });
+        try {
+            const profile = await fetchProfile(authUser.id);
+            if (profile) setUser({ ...authUser, ...profile });
+        } catch (error) {
+            console.error("Error refreshing profile:", error);
+        }
     }, [authUser]);
 
     const updateUser = useCallback((changes: Partial<Profile>) => {

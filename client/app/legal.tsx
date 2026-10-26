@@ -1,7 +1,6 @@
 import { Linking, ScrollView, Text } from "react-native";
 
-// Replace with the address you'll answer reports and privacy requests from before submitting to the App Store.
-const CONTACT_EMAIL = "support@example.com";
+const CONTACT_EMAIL = "nathanueldixon@gmail.com";
 
 const sections: { heading: string; body: string }[] = [
     {

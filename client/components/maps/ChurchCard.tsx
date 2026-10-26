@@ -23,9 +23,14 @@ export function ChurchCard({
         >
             <ChurchThumbnail church={church} size={56} />
             <View style={{ flex: 1 }}>
-                <Text numberOfLines={1} style={styles.title}>
-                    {church.name}
-                </Text>
+                <View style={{ flexDirection: "row", alignItems: "center", gap: 4 }}>
+                    <Text numberOfLines={1} style={[styles.title, { flexShrink: 1 }]}>
+                        {church.name}
+                    </Text>
+                    {church.verified && (
+                        <Ionicons name="checkmark-circle" size={16} color={colorSet.cyan6} accessibilityLabel="Verified" />
+                    )}
+                </View>
                 <Text numberOfLines={2} style={styles.subtitle}>
                     {church.formatted_address ?? church.denomination ?? "Address not listed"}
                 </Text>

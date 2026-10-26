@@ -3,7 +3,10 @@ import { ScrollView, TouchableOpacity } from "react-native";
 import { router, useIsFocused, useNavigation } from "expo-router";
 import { Ionicons } from "@expo/vector-icons";
 import { AuthContext } from "@/components/authentication/AuthProvider";
-import { pickProfileImage, ProfileImageKind, toastError, uploadProfileImage } from "@/components/GlobalFunctions";
+import { pickImage, toastError, uploadImage } from "@/components/GlobalFunctions";
+import { supabase } from "@/supabase";
+
+type ProfileImageKind = "avatar" | "cover";
 import { colorSet } from "@/components/GlobalStyles";
 import FormButton from "@/components/FormButton";
 import ProfileHeader, { ProfileChurches, useFollowCounts } from "@/components/profile/ProfileHeader";
@@ -34,12 +37,15 @@ export default function ProfileMain() {
     if (!user) return null;
 
     const upload = async (kind: ProfileImageKind) => {
-        const photo = await pickProfileImage(kind);
+        const photo = await pickImage(kind === "avatar" ? [1, 1] : [3, 1]);
         if (!photo) return;
         try {
             setUploading(kind);
-            const url = await uploadProfileImage(user.id, kind, photo);
-            updateUser(kind === "avatar" ? { imgurl: url } : { coverurl: url });
+            const url = await uploadImage("avatars", `${user.id}/${kind}.jpg`, photo);
+            const changes = kind === "avatar" ? { imgurl: url } : { coverurl: url };
+            const { error } = await supabase.from("users").update(changes).eq("id", user.id);
+            if (error) throw error;
+            updateUser(changes);
         } catch (error) {
             console.warn(error);
             toastError("Upload failed. Please try again.");

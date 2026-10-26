@@ -148,11 +148,12 @@ export default function Feed() {
                     post={item}
                     currentUserId={user.id}
                     onChange={(updated) => setPosts((current) => current.map((p) => (p.id === updated.id ? updated : p)))}
-                    onRemove={() =>
+                    onRemove={(scope) =>
                         setPosts((current) =>
-                            current.filter((p) => p.id !== item.id && (item.user_id === user.id || p.user_id !== item.user_id))
+                            current.filter((p) => (scope === "author" ? p.user_id !== item.user_id : p.id !== item.id))
                         )
                     }
+                    canModerate={user.admin_church_ids.includes(churchId)}
                 />
             )}
         />

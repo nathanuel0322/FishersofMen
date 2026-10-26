@@ -4,3 +4,6 @@ node_modules
 server/.env
 server/church_fetcher.js
 .expo/
+
+# Local database backups (contain user data)
+backups/
