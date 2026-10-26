@@ -1,28 +1,38 @@
-import React from "react";
-import { Text, TouchableOpacity, StyleSheet, useWindowDimensions } from "react-native";
+import { ActivityIndicator, Text, TouchableOpacity, StyleSheet, TouchableOpacityProps } from "react-native";
 import { colorSet } from "./GlobalStyles";
 
-const FormButton = ({ buttonTitle, ...rest }: { buttonTitle: string; [key: string]: any }) => {
-    const { height } = useWindowDimensions();
-
-    return (
-        <TouchableOpacity style={[styles.buttonContainer, { height: height / 15 }]} {...rest}>
-            <Text style={styles.buttonText}>{buttonTitle}</Text>
-        </TouchableOpacity>
-    );
-};
+const FormButton = ({
+    buttonTitle,
+    loading = false,
+    disabled,
+    style,
+    ...rest
+}: TouchableOpacityProps & { buttonTitle: string; loading?: boolean }) => (
+    <TouchableOpacity
+        accessibilityRole="button"
+        style={[styles.buttonContainer, (disabled || loading) && styles.disabled, style]}
+        disabled={disabled || loading}
+        {...rest}
+    >
+        {loading ? <ActivityIndicator color={colorSet.white} /> : <Text style={styles.buttonText}>{buttonTitle}</Text>}
+    </TouchableOpacity>
+);
 
 export default FormButton;
 
 const styles = StyleSheet.create({
     buttonContainer: {
         marginTop: 10,
-        width: "80%",
+        width: "100%",
+        maxWidth: 340,
+        height: 52,
         backgroundColor: colorSet.primary4,
-        padding: 10,
         alignItems: "center",
         justifyContent: "center",
         borderRadius: 30,
+    },
+    disabled: {
+        opacity: 0.6,
     },
     buttonText: {
         fontSize: 18,
