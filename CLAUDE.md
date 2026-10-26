@@ -37,3 +37,14 @@ Expo (SDK 58, expo-router, NativeWind) church finder and church feed app in `cli
   Management API commands (`secrets set`, `functions deploy --use-api`, `config push`) work normally.
 - Never print or commit the service role key, database password or Resend key. `backups/` holds hosted data dumps
   and is gitignored.
+
+## Debugging moderator emails
+
+- Each trigger call's result is in `net._http_response` (status and body). `401 Unauthorized` means the Vault and
+  function secrets differ; compare them by sha256 fingerprint (`supabase secrets list` shows digests), never by value.
+- `Email failed` (502) is Resend refusing: without a verified domain it only sends to the Resend account's own
+  address, which is why `MODERATOR_EMAIL_TO` is fishersofmenapp@gmail.com.
+- The function's own log lines (including Resend's error text) are in the Management API logs endpoint
+  (`/v1/projects/<ref>/analytics/endpoints/logs`, table `logs`). Locally: `docker logs supabase_edge_runtime_FishersofMen`.
+- End-to-end tests against the hosted project should create confirmed throwaway users with the admin API (no email
+  sent), restore anything they edit, and delete the users afterwards.
