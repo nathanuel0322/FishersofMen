@@ -10,6 +10,7 @@ import { colorSet } from "@/components/GlobalStyles";
 import { toastError, toastSuccess } from "@/components/GlobalFunctions";
 import { Profile, fetchProfile } from "@/components/profile/profiles";
 import { supabase } from "@/supabase";
+import { useReport } from "@/components/ReportModal";
 
 export default function UserProfile() {
     const { userId } = useLocalSearchParams<{ userId: string }>();
@@ -18,6 +19,7 @@ export default function UserProfile() {
     const [loading, setLoading] = useState(true);
     const [failed, setFailed] = useState(false);
     const [busy, setBusy] = useState(false);
+    const { openReport, reportModal } = useReport();
 
     const isMe = userId === user?.id;
 
@@ -135,6 +137,10 @@ export default function UserProfile() {
                     onPress: () =>
                         Alert.alert(profile.username ?? "Options", undefined, [
                             { text: "Block", style: "destructive", onPress: confirmBlock },
+                            {
+                                text: "Report",
+                                onPress: () => openReport({ type: "user", id: profile.id, label: profile.username ?? "account" }),
+                            },
                             { text: "Cancel", style: "cancel" },
                         ]),
                     accessibilityLabel: "More options",
@@ -200,6 +206,7 @@ export default function UserProfile() {
                     )}
                 </View>
             </ScrollView>
+            {reportModal}
         </View>
     );
 }

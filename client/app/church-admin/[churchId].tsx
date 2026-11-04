@@ -33,23 +33,19 @@ export default function ChurchAdmin() {
     const [phone, setPhone] = useState(church?.phone ?? "");
     const [saving, setSaving] = useState(false);
 
-    const [members, setMembers] = useState<PostAuthor[]>([]);
-    const [adminIds, setAdminIds] = useState<Set<string>>(new Set());
+    const [members, setMembers] = useState<(PostAuthor & { is_admin: boolean })[]>([]);
     const [loadingMembers, setLoadingMembers] = useState(true);
     const [removing, setRemoving] = useState<string | null>(null);
 
     useEffect(() => {
         (async () => {
-            const [{ data: memberRows, error }, { data: adminRows }] = await Promise.all([
-                supabase.from("users").select("id, username, name, imgurl").eq("church_id", churchId).order("username"),
-                supabase.from("church_admins").select("user_id").eq("church_id", churchId),
-            ]);
+            // church membership isn't readable directly; admins get it through this RPC
+            const { data, error } = await supabase.rpc("get_church_members", { target_church: churchId });
             if (error) {
                 console.error("Error loading members:", error);
                 toastError("Couldn't load members.");
             }
-            setMembers((memberRows ?? []) as PostAuthor[]);
-            setAdminIds(new Set((adminRows ?? []).map((row) => row.user_id as string)));
+            setMembers((data ?? []) as (PostAuthor & { is_admin: boolean })[]);
             setLoadingMembers(false);
         })();
     }, [churchId]);
@@ -141,7 +137,7 @@ export default function ChurchAdmin() {
                                     {member.name || member.username || "Unknown user"}
                                 </Text>
                             </TouchableOpacity>
-                            {adminIds.has(member.id) ? (
+                            {member.is_admin ? (
                                 <Text className="text-secondary6 text-sm">Admin</Text>
                             ) : removing === member.id ? (
                                 <ActivityIndicator color="white" />

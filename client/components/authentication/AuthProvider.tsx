@@ -1,10 +1,8 @@
-import React, { createContext, useEffect, useRef, useState } from "react";
-import * as Location from "expo-location";
-import { Alert, useWindowDimensions } from "react-native";
+import React, { createContext, useCallback, useEffect, useState } from "react";
+
 import { supabase } from "../../supabase";
 import { Session, User as SupabaseUser } from "@supabase/supabase-js";
 import { toastError } from "../GlobalFunctions";
-import { colorSet } from "../GlobalStyles";
 
 interface User extends SupabaseUser {
     email?: string;
@@ -50,6 +48,8 @@ interface AuthContextType {
     loading: boolean;
     setLoading: React.Dispatch<React.SetStateAction<boolean>>;
     logout: () => Promise<void>;
+    // re-read the signed-in user's profile row
+    refreshUser: () => Promise<void>;
 }
 
 export const AuthContext = createContext<AuthContextType>({
@@ -66,6 +66,7 @@ export const AuthContext = createContext<AuthContextType>({
     session: undefined,
     setSession: () => {},
     logout: async () => {},
+    refreshUser: async () => {},
 });
 
 export const AuthProvider = ({ children }: React.PropsWithChildren<{}>) => {
@@ -73,88 +74,46 @@ export const AuthProvider = ({ children }: React.PropsWithChildren<{}>) => {
     const [username, setUsername] = useState("");
     const [location, setLocation] = useState<{ latitude: number; longitude: number } | null>(null);
     const [churches, setChurches] = useState<Church[]>([]);
-    const { width } = useWindowDimensions();
     const [loading, setLoading] = useState(true);
     const [session, setSession] = useState<Session | undefined>(undefined);
-    // const didRun = useRef(false);
 
-    // console.log("AuthProvider mounted");
+    // The full profile row comes from get_my_user(): other users' rows only expose public columns.
+    const loadUser = useCallback(async (authUser: SupabaseUser) => {
+        const { data, error } = await supabase.rpc("get_my_user");
+        if (error) console.error("Error loading profile:", error);
+        setUser({ ...authUser, ...((data as Partial<User> | null) ?? {}) });
+    }, []);
 
-    // useEffect(() => {
-    //     console.log("AuthProvider effect ran");
-    // }, []);
+    const refreshUser = useCallback(async () => {
+        const {
+            data: { session: current },
+        } = await supabase.auth.getSession();
+        if (current) await loadUser(current.user);
+    }, [loadUser]);
 
     useEffect(() => {
-        (async () => {
-            // if (didRun.current) return;
-            // didRun.current = true;
-            try {
-                const {
-                    data: { session: fetched_session },
-                    error: sessionerror,
-                } = await supabase.auth.getSession();
-                if (sessionerror) {
-                    console.error("Error getting session:", sessionerror);
-                    toastError("Error fetching session, please try again later");
-                    setLoading(false);
-                    return;
-                }
-                if (fetched_session) {
-                    // console.log("setting session in layout to:", session);
-                    // also concatenate the user data in the users table
-                    const { data: userdata, error: usererror } = await supabase
-                        .from("users")
-                        .select("*")
-                        .eq("id", fetched_session.user.id)
-                        .single();
-                    if (usererror) console.error("Error fetching user data in getSession:", usererror);
-                    setUser({ ...fetched_session.user, ...(userdata && userdata) });
-                    setSession(fetched_session);
-                } else {
-                    // 2nd line
-                    console.log("session false and setting loading to false");
-                    setUser(undefined);
-                    setSession(undefined);
-                }
-                setLoading(false);
-            } catch (err) {
-                console.error(err);
-                setLoading(false);
-            }
-        })();
-
+        // Fires INITIAL_SESSION right away, then on every sign-in/out and token refresh.
         const {
             data: { subscription },
-        } = supabase.auth.onAuthStateChange(async (_event, session) => {
-            if (session) {
-                // console.log("setting session in auth state change to:", session);
-                // also concatenate the user data in the users table
-                const { data: userdata, error: usererror } = await supabase
-                    .from("users")
-                    .select("*")
-                    .eq("id", session.user.id)
-                    .single();
-                if (usererror) console.error("Error fetching user data in onAuthStateChange:", usererror);
-                setUser({ ...session.user, ...(userdata && userdata) });
-                setSession(session);
-                // router.replace("/(tabs)");
-            } else {
-                // 3rd  line
-                console.log("no session in auth state change");
+        } = supabase.auth.onAuthStateChange((event, newSession) => {
+            setSession(newSession ?? undefined);
+            if (!newSession) {
                 setUser(undefined);
-                setSession(undefined);
+                setLoading(false);
+                return;
             }
-            setLoading(false);
+            if (event === "TOKEN_REFRESHED") return;
+            // supabase-js can deadlock if this callback awaits other Supabase calls, so load the
+            // profile after it returns
+            setTimeout(() => {
+                loadUser(newSession.user).finally(() => setLoading(false));
+            }, 0);
         });
 
         return () => {
             subscription.unsubscribe();
         };
-    }, []);
-
-    // useEffect(() => {
-    //     console.log("loading set to:", loading);
-    // }, [loading]);
+    }, [loadUser]);
 
     return (
         <AuthContext.Provider
@@ -171,18 +130,14 @@ export const AuthProvider = ({ children }: React.PropsWithChildren<{}>) => {
                 setChurches,
                 session,
                 setSession,
+                refreshUser,
                 logout: async () => {
-                    await supabase.auth.signOut().then(async (val) => {
-                        if (val.error) {
-                            console.error(val.error);
-                            Alert.alert(`${val.error.message}`);
-                        } else {
-                            console.log("Signed out!");
-                            Alert.alert("Signed out!", "", [
-                                { text: "OK", onPress: () => console.log("User account signed out!") },
-                            ]);
-                        }
-                    });
+                    // the auth listener clears the session and the router returns to the login screen
+                    const { error } = await supabase.auth.signOut();
+                    if (error) {
+                        console.error("Error signing out:", error);
+                        toastError(error.message);
+                    }
                 },
             }}
         >

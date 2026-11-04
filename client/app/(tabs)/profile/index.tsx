@@ -12,9 +12,7 @@ import {
     useWindowDimensions,
 } from "react-native";
 import * as ImagePicker from "expo-image-picker";
-import { manipulateAsync } from "expo-image-manipulator";
 import BottomSheet from "@gorhom/bottom-sheet";
-import * as FileSystem from "expo-file-system";
 import { Ionicons } from "@expo/vector-icons";
 import Sepline from "../../../assets/icons/sepline.svg";
 import UploadIcon from "../../../assets/icons/uploadicon.svg";
@@ -41,7 +39,6 @@ export default function ProfileMain() {
 
     const pickImage = async (folder: string) => {
         let result = await ImagePicker.launchImageLibraryAsync({ quality: 0.5, base64: true });
-        // console.log("pickerResult: " + pickerResult.assets[0].base64);
         if (!result.canceled) {
             handleImagePicked(result, folder);
         }
@@ -295,47 +292,6 @@ export default function ProfileMain() {
                             <Text style={{ color: "white", textAlign: "center", fontSize: 15 }}>{user.bio}</Text>
                         </View>
                     )}
-                    {/* <View style={[profilestyles.profilebuttons, {flex: 1, justifyContent: 'center',}]}>
-            <Pressable
-              onPress={() => [setFollowing(!following), console.log('following is ' + !following)]}
-              style={[
-                profilestyles.buttons, 
-                {
-                  flexDirection: 'row',
-                  backgroundColor: following ? 'transparent' : colorSet.primary4,
-                  justifyContent: 'center',
-                  alignItems: 'center',
-                  marginRight: 4,
-                  width: width * .434666667,
-                  height: height > 900 ?  height * .0492610837 : height * .06,
-                  borderWidth: 2,
-                  borderColor: following ? colorSet.neutral5 : colorSet.primary4, 
-                }
-              ]}
-            >
-              <Text
-                style={{
-                  color: 'white',
-                  textAlign: 'center',
-                  fontSize: 15,
-                }}
-              >
-                {following ? 'Following' : 'Follow'}
-              </Text>
-              {following ?
-                <View
-                  style={{
-                    marginLeft: 8,
-                    top: 0.5,
-                  }}
-                >
-                  <ArrowDown />
-                </View>
-              : 
-                <></>
-              }
-            </Pressable>
-          </View> */}
                 </View>
                 <View
                     style={{
@@ -366,7 +322,6 @@ export default function ProfileMain() {
                     <Pressable
                         style={profilestyles.bottomsheetpressables}
                         onPress={() => {
-                            console.log("Settings pressed");
                             router.push("/(tabs)/profile/settings");
                             bottomSheetRef.current?.close();
                             hideNavBar(navigation);

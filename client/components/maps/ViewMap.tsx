@@ -337,7 +337,7 @@ export default function ViewMap({
                     alignItems: "center",
                     zIndex: 999,
                 }}
-                onPress={() => [console.log("Recenter Pressed"), animateMap()]}
+                onPress={animateMap}
             >
                 <CurrentLocationIcon height={width * 0.064} />
             </TouchableOpacity>
@@ -419,7 +419,6 @@ export default function ViewMap({
                 }}
                 initialScrollIndex={0}
                 onScrollToIndexFailed={(info) => {
-                    console.log("ScrollToIndex failed, using fallback offset scroll:", info);
                     // Use the provided average item length to calculate offset
                     const offset = Math.max(0, info.averageItemLength * info.index);
                     scrollRef.current?.scrollToOffset({ offset: offset, animated: true });
@@ -438,7 +437,6 @@ export default function ViewMap({
                 keyExtractor={(item) => item.id.toString()}
                 getItemLayout={(_, index) => ({ length: CARD_SPACING, offset: CARD_SPACING * index, index })}
                 renderItem={({ item: marker, index }) => {
-                    // console.log("Rendering marker:", marker);
                     return (
                         <TouchableOpacity
                             style={{ ...styles.card, height: CARD_HEIGHT, width: CARD_WIDTH * 1.2 }}
@@ -484,12 +482,8 @@ export default function ViewMap({
                                 iconStyle={{ marginLeft: 4, marginRight: 4 }}
                                 onPress={async () => {
                                     // update user.favorites with recents before navigating to church details
-                                    const { data, error } = await supabase
-                                        .from("users")
-                                        .select("favorites")
-                                        .eq("id", user.id)
-                                        .single();
-                                    if (error) console.error("Error refreshing favorites:", error);
+                                    const { data, error } = await supabase.rpc("get_my_user");
+                                    if (error || !data) console.error("Error refreshing favorites:", error);
                                     else setUser((prev) => (prev ? { ...prev, favorites: data.favorites } : prev));
                                     router.push({
                                         pathname: "/(tabs)/church-details",
@@ -500,13 +494,6 @@ export default function ViewMap({
                         </TouchableOpacity>
                     );
                 }}
-                // onLayout={() => {
-                //     console.log("onLayout fired, scrolling to index 2");
-                //     scrollRef.current?.scrollToIndex({
-                //         index: 2,
-                //         animated: true,
-                //     });
-                // }}
             />
         </View>
     );
@@ -520,8 +507,6 @@ const styles = StyleSheet.create({
         bottom: "12.5%",
         left: 0,
         right: 0,
-        // backgroundColor: colorSet.primary1,
-        // zIndex: 999,
         paddingVertical: 10,
     },
     cardImage: {

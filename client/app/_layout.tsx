@@ -73,7 +73,6 @@ function Routes() {
     const { loading, session } = useContext(AuthContext);
 
     if (loading) {
-        console.log("Loading session...");
         return (
             <View style={GlobalStyles.container}>
                 <ActivityIndicator size="large" />

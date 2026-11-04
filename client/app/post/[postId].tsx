@@ -22,6 +22,7 @@ import { colorSet } from "@/components/GlobalStyles";
 import { toastError } from "@/components/GlobalFunctions";
 import { Comment, POST_SELECT, Post, displayName, fetchLikedPostIds, setPostLiked } from "@/components/feed/posts";
 import { supabase } from "@/supabase";
+import { useReport } from "@/components/ReportModal";
 
 const COMMENT_MAX = 2000;
 
@@ -36,6 +37,7 @@ export default function PostScreen() {
     const [loading, setLoading] = useState(true);
     const [draft, setDraft] = useState("");
     const [sending, setSending] = useState(false);
+    const { openReport, reportModal } = useReport();
 
     const load = useCallback(async () => {
         if (!user) return;
@@ -101,6 +103,20 @@ export default function PostScreen() {
         setPost((p) => (p ? { ...p, comments: [{ count: (p.comments?.[0]?.count ?? 0) + 1 }] } : p));
     };
 
+    const onCommentLongPress = (comment: Comment) => {
+        const mine = comment.user_id === user?.id;
+        const canDelete = mine || isAdmin;
+        Alert.alert("Comment", undefined, [
+            ...(canDelete
+                ? [{ text: "Delete", style: "destructive" as const, onPress: () => confirmDeleteComment(comment) }]
+                : []),
+            ...(!mine
+                ? [{ text: "Report", onPress: () => openReport({ type: "comment", id: comment.id, label: "comment" }) }]
+                : []),
+            { text: "Cancel", style: "cancel" as const },
+        ]);
+    };
+
     const confirmDeleteComment = (comment: Comment) =>
         Alert.alert("Delete comment?", undefined, [
             { text: "Cancel", style: "cancel" },
@@ -150,7 +166,13 @@ export default function PostScreen() {
                               onPress: confirmDeletePost,
                               accessibilityLabel: "Delete post",
                           }
-                        : undefined
+                        : post
+                          ? {
+                                icon: <Ionicons name="flag-outline" size={22} color="white" />,
+                                onPress: () => openReport({ type: "post", id: post.id, label: "post" }),
+                                accessibilityLabel: "Report post",
+                            }
+                          : undefined
                 }
             />
             {loading ? (
@@ -166,12 +188,11 @@ export default function PostScreen() {
                         <Text className="text-white text-lg mt-2">Comments</Text>
                         {comments.length === 0 && <Text className="text-secondary6">No comments yet.</Text>}
                         {comments.map((comment) => {
-                            const canDelete = comment.user_id === user?.id || isAdmin;
                             return (
                                 <Pressable
                                     key={comment.id}
                                     className="flex-row gap-3"
-                                    onLongPress={canDelete ? () => confirmDeleteComment(comment) : undefined}
+                                    onLongPress={() => onCommentLongPress(comment)}
                                 >
                                     <TouchableOpacity
                                         onPress={() =>
@@ -194,9 +215,9 @@ export default function PostScreen() {
                                 </Pressable>
                             );
                         })}
-                        {comments.some((c) => c.user_id === user?.id || isAdmin) && (
+                        {comments.length > 0 && (
                             <Text className="text-xs text-center" style={{ color: "#808080" }}>
-                                Long-press a comment to delete it
+                                Long-press a comment to delete or report it
                             </Text>
                         )}
                     </ScrollView>
@@ -226,6 +247,7 @@ export default function PostScreen() {
                     </View>
                 </>
             )}
+            {reportModal}
         </KeyboardAvoidingView>
     );
 }

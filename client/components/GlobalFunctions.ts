@@ -1,5 +1,4 @@
 import { supabase } from "../supabase";
-import { Buffer } from "buffer";
 import { Platform } from "react-native";
 import Rusha from "rusha";
 import Toast from "react-native-toast-message";
@@ -71,12 +70,9 @@ export const uploadFileToBackblaze = async (
     replace: boolean
 ) => {
     try {
-        console.log("replace:", replace);
         // Convert the image data from Base64 to binary
         const base64 = result.assets![0].base64 as string;
-        
-// Convert the image data from Base64 -> Uint8Array
-const binaryImage = base64ToUint8Array(base64);
+        const binaryImage = base64ToUint8Array(base64);
 
         // fetch accepts raw bytes on every platform. On native, React Native base64-encodes them for the
         // network layer. Don't wrap them in a Blob: RN's Blob throws on ArrayBuffer/typed-array parts.
@@ -94,17 +90,6 @@ const binaryImage = base64ToUint8Array(base64);
             console.error("User not authenticated");
             throw new Error("User not authenticated");
         }
-        console.log("user metadata:", user.user_metadata);
-        const { data: userdata, error: usererror } = await supabase
-            .from("users")
-            .select("*")
-            .eq("id", user.id)
-            .single();
-        if (usererror) {
-            console.error("Error getting user:", usererror);
-            throw new Error("Error getting user");
-        }
-        // console.log("userdata:", userdata);
 
         const detailsResponse = await fetch(`https://fishers-of-men.onrender.com/uploaddetails`);
         if (!detailsResponse.ok) {
@@ -115,8 +100,7 @@ const binaryImage = base64ToUint8Array(base64);
         const fileName =
             location +
             "/" +
-            (location === "headers" ? "header" + userdata.id + ".jpeg" : "profile" + userdata.id + ".jpeg");
-        console.log("fileName:", fileName);
+            (location === "headers" ? "header" + user.id + ".jpeg" : "profile" + user.id + ".jpeg");
         const details = await detailsResponse.json();
 
         if (replace) {
@@ -126,24 +110,21 @@ const binaryImage = base64ToUint8Array(base64);
                 console.error("Failed to get file id:", listData.status);
                 throw new Error("Failed to get file id");
             }
-            console.log("listData:", listData);
 
-            let listDataJson = await listData.json();
-            console.log("listDataJson:", listDataJson);
+            const listDataJson = await listData.json();
+            const existingFileId = listDataJson.files?.[0]?.fileId;
 
-            // delete file
-            console.log("fileName:", fileName, "fileId:", listDataJson.files[0].fileId);
-            const deleteResponse = await fetch(`https://fishers-of-men.onrender.com/deletefile`, {
-                method: "POST",
-                headers: { "Content-Type": "application/json" },
-                body: JSON.stringify({
-                    fileName: fileName,
-                    fileId: listDataJson.files[0].fileId,
-                }),
-            });
-            if (!deleteResponse.ok) {
-                console.error("Failed to delete file:", deleteResponse.status);
-                throw new Error("Failed to delete file");
+            // delete the old file, if it's still there
+            if (existingFileId) {
+                const deleteResponse = await fetch(`https://fishers-of-men.onrender.com/deletefile`, {
+                    method: "POST",
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify({ fileName, fileId: existingFileId }),
+                });
+                if (!deleteResponse.ok) {
+                    console.error("Failed to delete file:", deleteResponse.status);
+                    throw new Error("Failed to delete file");
+                }
             }
         }
 
@@ -161,7 +142,6 @@ const binaryImage = base64ToUint8Array(base64);
 
         if (uploadResponse.ok) {
             const data = await uploadResponse.json();
-            console.log("data from response:", data);
             const filelink = `https://f004.backblazeb2.com/file/fishersofmen/${data.fileName}`;
 
             // Add cache-busting query parameter
@@ -170,11 +150,7 @@ const binaryImage = base64ToUint8Array(base64);
             try {
                 const updateObject =
                     location === "headers" ? { coverurl: cacheBustedFilelink } : { imgurl: cacheBustedFilelink };
-                const { data, error } = await supabase
-                    .from("users")
-                    .update(updateObject)
-                    .eq("id", user.id)
-                    .select();
+                const { error } = await supabase.from("users").update(updateObject).eq("id", user.id);
                 if (error) {
                     console.error("Error inserting file into database:", error);
                     throw new Error("Error inserting file into database");
@@ -185,10 +161,7 @@ const binaryImage = base64ToUint8Array(base64);
                 throw new Error("Error updating user");
             }
         } else {
-            console.error("File upload failed:", uploadResponse.status);
-            const body = await uploadResponse.json();
-            console.log("uploadResponse:", body);
-            // Handle the error here
+            console.error("File upload failed:", uploadResponse.status, await uploadResponse.text());
             throw new Error("File upload failed");
         }
     } catch (error) {
@@ -231,7 +204,3 @@ export function toastError(message: string) {
     if (Platform.OS === "web") toast.error(message, errorStyle);
     else Toast.show({ type: "error", text1: message });
 }
-
-export const prettyPrint = (obj: any) => {
-    console.log(JSON.stringify(obj, null, 2));
-};

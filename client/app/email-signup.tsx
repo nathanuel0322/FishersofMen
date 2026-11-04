@@ -7,6 +7,7 @@ import FormButton from "@/components/FormButton";
 import { supabase } from "@/supabase";
 import { toastError, toastSuccess } from "@/components/GlobalFunctions";
 import { colorSet, GlobalStyles } from "@/components/GlobalStyles";
+import { PRIVACY_POLICY_URL, TERMS_URL, openLegalLink } from "@/constants/legal";
 
 const SignupScreen = () => {
     const [email, setEmail] = useState("");
@@ -14,7 +15,7 @@ const SignupScreen = () => {
     const [password, setPassword] = useState("");
     const [confirmPassword, setConfirmPassword] = useState("");
     const [submitting, setSubmitting] = useState(false);
-    const { setUser } = useContext(AuthContext);
+    const { refreshUser } = useContext(AuthContext);
 
     return (
         <KeyboardAvoidingView
@@ -85,31 +86,31 @@ const SignupScreen = () => {
                             toastError("Something went wrong creating your account, please try again.");
                             return;
                         }
+                        // The profile row is created by a database trigger on auth.users (see
+                        // supabase/migrations), which also covers sign-ups that need email confirmation.
                         if (!data.session) {
-                            // Email confirmation is on: there's no session yet, so the profile row can't be
-                            // written from the client. It needs to be created server-side (e.g. a trigger on auth.users).
                             toastSuccess("Check your email to confirm your account.");
                             router.replace("/email-login");
                             return;
                         }
-                        // Profile row must use the auth user's id: AuthProvider looks users up by id.
-                        const { data: profile, error: insertError } = await supabase
-                            .from("users")
-                            .insert({ id: data.user.id, email, username })
-                            .select()
-                            .single();
-                        if (insertError) {
-                            toastError(insertError.message);
-                            return;
-                        }
-                        // The auth listener already ran before this row existed, so merge it in now.
-                        setUser((prev) => (prev ? { ...prev, ...profile } : prev));
+                        await refreshUser();
                         toastSuccess("Account created successfully!");
                     } finally {
                         setSubmitting(false);
                     }
                 }}
             />
+            <Text className="text-secondary6 text-xs text-center px-10 mt-4">
+                By signing up, you agree to the{" "}
+                <Text className="underline" onPress={() => openLegalLink(TERMS_URL)}>
+                    Terms of Service
+                </Text>{" "}
+                and{" "}
+                <Text className="underline" onPress={() => openLegalLink(PRIVACY_POLICY_URL)}>
+                    Privacy Policy
+                </Text>
+                . There's no tolerance for objectionable content or abusive users.
+            </Text>
             <TouchableOpacity className="mt-4" onPress={() => router.replace("/email-login")}>
                 <Text className="text-lg font-medium text-accent1">Have an account? Sign In</Text>
             </TouchableOpacity>

@@ -23,8 +23,8 @@ export default function BlockedAccounts() {
     useEffect(() => {
         if (!user) return;
         (async () => {
-            const { data: me, error } = await supabase.from("users").select("blocked").eq("id", user.id).single();
-            if (error) {
+            const { data: me, error } = await supabase.rpc("get_my_user");
+            if (error || !me) {
                 console.error("Error fetching blocked list:", error);
                 toastError("Couldn't load blocked accounts.");
                 setLoading(false);
@@ -53,12 +53,7 @@ export default function BlockedAccounts() {
     const unblock = async (blockedId: string) => {
         if (!user || unblocking) return;
         setUnblocking(blockedId);
-        // read the current list rather than trusting local state, so a block made elsewhere isn't dropped
-        const { data: me, error: readError } = await supabase.from("users").select("blocked").eq("id", user.id).single();
-        const blocked = ((me?.blocked as string[] | null) ?? []).filter((id) => id !== blockedId);
-        const { error } = readError
-            ? { error: readError }
-            : await supabase.from("users").update({ blocked }).eq("id", user.id);
+        const { error } = await supabase.rpc("unblock_user", { target: blockedId });
         setUnblocking(null);
         if (error) {
             console.error("Error unblocking user:", error);
@@ -66,7 +61,7 @@ export default function BlockedAccounts() {
             return;
         }
         setBlockedUsers((prev) => prev.filter((u) => u.id !== blockedId));
-        setUser((prev) => (prev ? { ...prev, blocked } : prev));
+        setUser((prev) => (prev ? { ...prev, blocked: (prev.blocked ?? []).filter((id) => id !== blockedId) } : prev));
     };
 
     return (

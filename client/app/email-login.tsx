@@ -41,25 +41,13 @@ const LoginScreen = () => {
                         toastError("Please enter all fields.");
                         return;
                     }
-                    const { error } = await supabase.auth.signInWithPassword({ email, password });
-                    if (error) {
-                        // quickly check to see if email exists in users table
-                        const { data: userdata, error: usererror } = await supabase
-                            .from("users")
-                            .select("email")
-                            .eq("email", email);
-                        if (usererror) {
-                            console.error("Error fetching user data:", usererror);
-                            toastError("Error signing in, please try again later.");
-                            return;
-                        }
-                        if (userdata.length !== 0) toastError("Invalid login credentials!");
-                        else toastError("No user with that email exists.");
-                        return;
-                    }
-                    console.log("Signed in!");
-                    // Proceed with the normal flow
-                    // router.replace("/(tabs)");
+                    const { error } = await supabase.auth.signInWithPassword({ email: email.trim(), password });
+                    // Same message whether or not the email has an account, so sign-in can't be used
+                    // to find out who uses the app. The auth listener handles navigation on success.
+                    if (error)
+                        toastError(
+                            /invalid login credentials/i.test(error.message) ? "Incorrect email or password." : error.message
+                        );
                 }}
             />
             <TouchableOpacity

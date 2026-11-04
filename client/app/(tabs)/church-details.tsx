@@ -13,7 +13,6 @@ const AnimatedPath = Animated.createAnimatedComponent(Path);
 
 export default function ChurchDetails() {
     const { user, setUser, churches } = useContext(AuthContext);
-    // console.log("user favorites:", user.favorites)
     const { churchId } = useLocalSearchParams();
     const [isFavorite, setIsFavorite] = useState<boolean | null>(null);
     const [church, setChurch] = useState<Church | null>(null);
@@ -79,13 +78,12 @@ export default function ChurchDetails() {
     useEffect(() => {
         if (!user) return;
         // get church using churchId from params
-        // console.log("churchId from params:", churchId, "churches:", churches.length);
         const foundChurch = churches.find((c) => c.id === Number(churchId));
         if (foundChurch) {
             setChurch(foundChurch);
             const fav = user.favorites?.includes(foundChurch.id);
             if (fav !== undefined) setIsFavorite(fav);
-        } else console.log("Church not found with id:", churchId);
+        }
     }, [churchId, churches]);
 
     const openMaps = () => {
@@ -101,7 +99,7 @@ export default function ChurchDetails() {
 
         Linking.canOpenURL(url)
             .then((supported) => {
-                if (!supported) console.log("Can't handle URL: " + url);
+                if (!supported) console.warn("Can't open maps URL: " + url);
                 else return Linking.openURL(url);
             })
             .catch((err) => console.error("An error occurred", err));
