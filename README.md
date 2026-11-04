@@ -60,3 +60,19 @@ cd client && npx eas-cli build --profile production --platform all
 Before submitting, set the bundle identifier / package name in `client/app.json` if you want something
 other than `com.nathanuel0322.fishersofmen` (it can't change after the first release), publish the
 privacy policy and terms from `docs/`, and set their URLs in the environment.
+
+## Upload server
+
+`server/` is a small Express app that the client calls (`client/components/GlobalFunctions.ts`) to get a
+Backblaze B2 upload URL and token, and to find and delete a user's previous photo before uploading a new
+one. It runs on Render at `https://fishers-of-men.onrender.com`.
+
+Render settings: root directory `server`, build command `npm install`, start command `npm start`, and
+the variables from `server/.env.example` in the service's environment. To run it locally:
+
+```bash
+cd server && cp .env.example .env && npm install && npm run dev
+```
+
+It gets B2 authorization from the latest run of a cron-job.org job (4833053) that calls
+`b2_authorize_account` on a schedule, so if uploads start failing, check that job first.
