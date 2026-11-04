@@ -85,6 +85,12 @@ function Routes() {
         <Stack initialRouteName={session ? "(tabs)" : "email-login"}>
             <Stack.Protected guard={!!session}>
                 <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
+                <Stack.Screen name="post/new" options={{ headerShown: false, presentation: "modal" }} />
+                <Stack.Screen name="post/[postId]" options={{ headerShown: false }} />
+                <Stack.Screen name="user/[userId]" options={{ headerShown: false }} />
+                <Stack.Screen name="people" options={{ headerShown: false }} />
+                <Stack.Screen name="follow-requests" options={{ headerShown: false }} />
+                <Stack.Screen name="church-admin/[churchId]" options={{ headerShown: false }} />
             </Stack.Protected>
             <Stack.Protected guard={!session}>
                 <Stack.Screen name="email-login" options={{ headerShown: false }} />

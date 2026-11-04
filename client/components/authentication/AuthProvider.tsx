@@ -10,6 +10,7 @@ interface User extends SupabaseUser {
     email?: string;
     coverurl?: string;
     imgurl?: string;
+    // legacy arrays; follows now live in the follows table (see components/profile/profiles.ts)
     followers?: string[];
     following?: string[];
     name?: string;
@@ -18,7 +19,7 @@ interface User extends SupabaseUser {
     blocked?: string[];
     private?: boolean;
     favorites?: number[];
-    church_id?: string;
+    church_id?: number | string | null;
 }
 
 export interface Church {
@@ -28,6 +29,11 @@ export interface Church {
     name: string;
     photo_name: string;
     formatted_address: string;
+    // editable by church admins (see supabase/migrations)
+    description?: string | null;
+    website?: string | null;
+    phone?: string | null;
+    service_times?: string | null;
 }
 
 interface AuthContextType {

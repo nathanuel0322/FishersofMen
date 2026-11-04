@@ -1,22 +1,23 @@
+import React from "react";
 import { Text, View, TouchableOpacity, StyleSheet, useWindowDimensions } from "react-native";
-import { BlurView } from "expo-blur";
 import { Ionicons } from "@expo/vector-icons";
-import AddIcon from "../../assets/icons/addicon.svg";
 import { colorSet } from "../GlobalStyles";
-import { router, useNavigation } from "expo-router";
-import { hideNavBar } from "../GlobalFunctions";
+import { router } from "expo-router";
 
+// Back button, centered title, and an optional action on the right (an invisible placeholder keeps
+// the title centered when there isn't one).
 export default function SettingsStackHeader({
     currentPage,
     hideLeftButton = false,
-    hideRightButton = false,
+    right,
 }: {
     currentPage: string;
     hideLeftButton?: boolean;
+    /** @deprecated no-op; the right side is empty unless `right` is given */
     hideRightButton?: boolean;
+    right?: { icon: React.ReactNode; onPress: () => void; accessibilityLabel: string };
 }) {
     const { height } = useWindowDimensions();
-    const navigation = useNavigation();
 
     return (
         <View style={[sshstyles.mainview, { height: height * 0.15 }]}>
@@ -31,34 +32,23 @@ export default function SettingsStackHeader({
                 ]}
                 disabled={hideLeftButton}
                 onPress={() => router.back()}
+                accessibilityLabel="Back"
             >
                 <Ionicons name="chevron-back" size={30} color="white" />
             </TouchableOpacity>
-            <Text style={{ color: "white", fontSize: 20, marginTop: "5%" }}>{currentPage}</Text>
+            <Text style={{ color: "white", fontSize: 20, marginTop: "5%", flexShrink: 1 }} numberOfLines={1}>
+                {currentPage}
+            </Text>
             <TouchableOpacity
                 style={[
                     sshstyles.pressable,
-                    {
-                        backgroundColor: colorSet.neutral12,
-                        marginTop: "5%",
-                        ...(hideRightButton && { opacity: 0 }),
-                    },
+                    { backgroundColor: right ? colorSet.neutral11 : "transparent", marginTop: "5%" },
                 ]}
-                onPress={() => hideNavBar(navigation)}
+                disabled={!right}
+                onPress={right?.onPress}
+                accessibilityLabel={right?.accessibilityLabel}
             >
-                <BlurView
-                    intensity={5}
-                    style={{
-                        backgroundColor: colorSet.cyan6,
-                        borderRadius: 46,
-                        width: "13.3333333%",
-                        height: "13.3333333%",
-                        alignItems: "center",
-                        justifyContent: "center",
-                    }}
-                >
-                    <AddIcon />
-                </BlurView>
+                {right?.icon}
             </TouchableOpacity>
         </View>
     );

@@ -24,6 +24,7 @@ import { router, useFocusEffect, useNavigation } from "expo-router";
 import { AuthContext } from "../../../components/authentication/AuthProvider";
 import { hideNavBar, showNavBar, toastError, uploadFileToBackblaze } from "../../../components/GlobalFunctions";
 import { colorSet } from "../../../components/GlobalStyles";
+import { fetchProfile } from "../../../components/profile/profiles";
 
 export default function ProfileMain() {
     const { logout, user, setUser } = useContext(AuthContext);
@@ -33,8 +34,7 @@ export default function ProfileMain() {
     const [pfp, setPFP] = useState(user?.imgurl ? user?.imgurl : null);
     const { height, width } = useWindowDimensions();
     const navigation = useNavigation();
-
-    // console.log("pfp: " + pfp);
+    const [stats, setStats] = useState<{ followers: number; following: number; pending: number } | null>(null);
 
     const bottomSheetRef = useRef<BottomSheet>(null);
     const snapPoints = useMemo(() => [0.1, "20%"], []);
@@ -83,14 +83,28 @@ export default function ProfileMain() {
         }, [width])
     );
 
+    // follower counts and pending requests come from the follows table (refreshed whenever the tab is shown)
+    useFocusEffect(
+        useCallback(() => {
+            if (!user?.id) return;
+            fetchProfile(user.id)
+                .then((profile) => {
+                    if (profile)
+                        setStats({
+                            followers: profile.followers_count,
+                            following: profile.following_count,
+                            pending: profile.pending_requests_count ?? 0,
+                        });
+                })
+                .catch(() => {});
+        }, [user?.id])
+    );
+
     return (
         <View style={{ flex: 1, backgroundColor: colorSet.primary1 }}>
             <ScrollView style={{ width: width, flexDirection: "column", minHeight: height }}>
                 <View style={{ top: 0, flex: 1, flexDirection: "row", position: "absolute", width: "100%" }}>
                     <View className="flex flex-row-reverse items-center justify-between w-full px-4">
-                        {/* <TouchableOpacity style={profilestyles.headerbuttons} onPress={() => navigation.goBack()}>
-                            <Ionicons name="chevron-back" size={27} color="white" />
-                        </TouchableOpacity> */}
                         <TouchableOpacity
                             style={profilestyles.headerbuttons}
                             onPress={() => {
@@ -100,6 +114,13 @@ export default function ProfileMain() {
                             }}
                         >
                             <Entypo name="dots-three-vertical" size={27} color={"white"} />
+                        </TouchableOpacity>
+                        <TouchableOpacity
+                            style={profilestyles.headerbuttons}
+                            onPress={() => router.push("/people")}
+                            accessibilityLabel="Find people"
+                        >
+                            <Ionicons name="person-add-outline" size={24} color="white" />
                         </TouchableOpacity>
                     </View>
                     <Pressable
@@ -162,9 +183,7 @@ export default function ProfileMain() {
                                     paddingBottom: 4,
                                 }}
                             >
-                                {user?.followers !== null && user?.followers?.length !== 0
-                                    ? user?.followers?.length
-                                    : 0}
+                                {stats?.followers ?? 0}
                             </Text>
                             <Text className="" style={{ color: colorSet.secondary6, fontSize: 13 }}>
                                 Followers
@@ -222,9 +241,7 @@ export default function ProfileMain() {
                                     paddingBottom: 4,
                                 }}
                             >
-                                {user?.following !== null && user?.following?.length !== 0
-                                    ? user?.following?.length
-                                    : 0}
+                                {stats?.following ?? 0}
                             </Text>
                             <Text
                                 style={[
@@ -261,6 +278,18 @@ export default function ProfileMain() {
                             Edit Profile
                         </Text>
                     </TouchableOpacity>
+                    {stats && stats.pending > 0 && (
+                        <TouchableOpacity
+                            className="mt-3 rounded-xl px-4 py-2 flex-row items-center gap-2"
+                            style={{ backgroundColor: colorSet.neutral11 }}
+                            onPress={() => router.push("/follow-requests")}
+                        >
+                            <Ionicons name="person-add" size={16} color="white" />
+                            <Text className="text-white">
+                                {stats.pending} follow request{stats.pending === 1 ? "" : "s"}
+                            </Text>
+                        </TouchableOpacity>
+                    )}
                     {user?.bio && (
                         <View className="text-secondary6 text-center w-3/4 mt-3 justify-center content-center">
                             <Text style={{ color: "white", textAlign: "center", fontSize: 15 }}>{user.bio}</Text>
