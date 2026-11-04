@@ -59,6 +59,9 @@ function base64ToUint8Array(base64: string) {
   return bytes;
 }
 
+// Upload server in server/ (deployed on Render). It checks the Supabase session token on every request.
+const UPLOAD_SERVER_URL = "https://fishers-of-men.onrender.com";
+
 // const uploadUrl = await uploadFileToBackblaze(
 //     base64String,
 //     folder,
@@ -91,7 +94,16 @@ export const uploadFileToBackblaze = async (
             throw new Error("User not authenticated");
         }
 
-        const detailsResponse = await fetch(`https://fishers-of-men.onrender.com/uploaddetails`);
+        const {
+            data: { session },
+        } = await supabase.auth.getSession();
+        if (!session) {
+            console.error("No session");
+            throw new Error("User not authenticated");
+        }
+        const authHeader = { Authorization: `Bearer ${session.access_token}` };
+
+        const detailsResponse = await fetch(`${UPLOAD_SERVER_URL}/uploaddetails`, { headers: authHeader });
         if (!detailsResponse.ok) {
             console.error("Failed to get upload details:", detailsResponse.status);
             throw new Error("Failed to get upload details");
@@ -105,7 +117,10 @@ export const uploadFileToBackblaze = async (
 
         if (replace) {
             // get fileid
-            const listData = await fetch(`https://fishers-of-men.onrender.com/listfilenames?fileName=${fileName}`);
+            const listData = await fetch(
+                `${UPLOAD_SERVER_URL}/listfilenames?fileName=${encodeURIComponent(fileName)}`,
+                { headers: authHeader }
+            );
             if (!listData.ok) {
                 console.error("Failed to get file id:", listData.status);
                 throw new Error("Failed to get file id");
@@ -116,9 +131,9 @@ export const uploadFileToBackblaze = async (
 
             // delete the old file, if it's still there
             if (existingFileId) {
-                const deleteResponse = await fetch(`https://fishers-of-men.onrender.com/deletefile`, {
+                const deleteResponse = await fetch(`${UPLOAD_SERVER_URL}/deletefile`, {
                     method: "POST",
-                    headers: { "Content-Type": "application/json" },
+                    headers: { ...authHeader, "Content-Type": "application/json" },
                     body: JSON.stringify({ fileName, fileId: existingFileId }),
                 });
                 if (!deleteResponse.ok) {

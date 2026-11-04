@@ -1,6 +1,10 @@
 // Upload server for profile and header photos, which are stored in Backblaze B2.
 // The app (client/components/GlobalFunctions.ts) calls these endpoints to get an upload URL and token,
 // and to find and delete the previous photo before uploading a replacement.
+//
+// Requests carry the user's Supabase access token ("Authorization: Bearer <token>"). A user can only list
+// and delete their own photos. Until REQUIRE_AUTH is "true", requests without a token are still served
+// (without the ownership checks) so app builds from before tokens were sent keep working.
 import express from "express";
 import dotenv from "dotenv";
 
@@ -12,13 +16,61 @@ app.use(express.urlencoded({ extended: true }));
 
 app.use((req, res, next) => {
     res.header("Access-Control-Allow-Origin", "*");
-    res.header("Access-Control-Allow-Headers", "*");
+    // "*" doesn't cover Authorization in browsers, so name the headers the app sends
+    res.header("Access-Control-Allow-Headers", "Authorization, Content-Type");
     if (req.method === "OPTIONS") {
         res.header("Access-Control-Allow-Methods", "PUT, POST, PATCH, DELETE, GET");
         return res.status(200).json({});
     }
     next();
 });
+
+const REQUIRE_AUTH = process.env.REQUIRE_AUTH === "true";
+
+// Checks the Supabase access token with Supabase Auth and sets req.userId. A request with a bad token is
+// always refused; one with no token is refused only when REQUIRE_AUTH is on.
+async function authenticate(req, res, next) {
+    const header = req.get("Authorization") || "";
+    const token = header.startsWith("Bearer ") ? header.slice("Bearer ".length).trim() : "";
+
+    if (!token) {
+        if (REQUIRE_AUTH) return res.status(401).json({ error: "Not signed in" });
+        console.warn(`Unauthenticated request to ${req.path} (allowed while REQUIRE_AUTH is off)`);
+        req.userId = null;
+        return next();
+    }
+
+    try {
+        const response = await fetch(`${process.env.SUPABASE_URL}/auth/v1/user`, {
+            headers: { apikey: process.env.SUPABASE_ANON_KEY, Authorization: `Bearer ${token}` },
+        });
+        if (response.status === 401 || response.status === 403) {
+            return res.status(401).json({ error: "Invalid or expired session" });
+        }
+        if (!response.ok) {
+            console.error("Supabase auth check failed:", response.status);
+            return res.status(502).json({ error: "Could not verify session" });
+        }
+        const user = await response.json();
+        if (!user?.id) return res.status(401).json({ error: "Invalid or expired session" });
+        req.userId = user.id;
+        next();
+    } catch (error) {
+        console.error("Error verifying session:", error.message);
+        res.status(502).json({ error: "Could not verify session" });
+    }
+}
+
+// The only files a user may list or delete: their profile photo and their header photo.
+function ownFileNames(userId) {
+    return [`profilepic/profile${userId}.jpeg`, `headers/header${userId}.jpeg`];
+}
+
+function mayAccess(req, fileName) {
+    if (typeof fileName !== "string" || !fileName) return false;
+    if (req.userId === null) return true; // no token, allowed only while REQUIRE_AUTH is off
+    return ownFileNames(req.userId).includes(fileName);
+}
 
 let authorizationToken = "";
 let apiUrl = "";
@@ -73,7 +125,7 @@ async function init() {
 
 async function listFileNames(fileName) {
     const response = await fetch(
-        `${apiUrl}/b2api/v2/b2_list_file_versions?bucketId=${process.env.BACKBLAZE_BUCKETID}&startFileName=${fileName}&maxFileCount=1`,
+        `${apiUrl}/b2api/v2/b2_list_file_versions?bucketId=${process.env.BACKBLAZE_BUCKETID}&startFileName=${encodeURIComponent(fileName)}&maxFileCount=1`,
         {
             method: "GET",
             headers: { Authorization: authorizationToken },
@@ -117,17 +169,23 @@ async function deleteFileVersion(fileName, fileId) {
     return deleteResponse.json();
 }
 
-app.get("/uploaddetails", (req, res) => {
+app.get("/uploaddetails", authenticate, (req, res) => {
     res.status(200).json({ uploadUrl, uploadAuthorizationToken, apiUrl });
 });
 
-app.get("/listfilenames", async (req, res) => {
+app.get("/listfilenames", authenticate, async (req, res) => {
     const fileName = req.query.fileName;
+    if (!mayAccess(req, fileName)) return res.status(403).json({ error: "Not your file" });
     try {
         let data = await listFileNames(fileName);
         if (data.code === "bad_auth_token") {
             await refreshAuthorization();
             data = await listFileNames(fileName);
+        }
+        // B2 lists from startFileName onward, so the first result can be someone else's file when this one
+        // doesn't exist. Only return an exact match.
+        if (Array.isArray(data.files)) {
+            data = { ...data, files: data.files.filter((file) => file.fileName === fileName) };
         }
         res.status(200).json(data);
     } catch (error) {
@@ -136,8 +194,10 @@ app.get("/listfilenames", async (req, res) => {
     }
 });
 
-app.post("/deletefile", async (req, res) => {
+app.post("/deletefile", authenticate, async (req, res) => {
     const { fileName, fileId } = req.body;
+    // B2 only deletes when fileId belongs to fileName, so checking the name is enough
+    if (!mayAccess(req, fileName)) return res.status(403).json({ error: "Not your file" });
     try {
         const data = await deleteFileVersion(fileName, fileId);
         res.status(200).json(data);
@@ -146,6 +206,10 @@ app.post("/deletefile", async (req, res) => {
         res.status(500).json({ error: error.message });
     }
 });
+
+if (!process.env.SUPABASE_URL || !process.env.SUPABASE_ANON_KEY) {
+    console.error("SUPABASE_URL and SUPABASE_ANON_KEY must be set to verify sessions");
+}
 
 init();
 

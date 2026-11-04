@@ -74,5 +74,10 @@ the variables from `server/.env.example` in the service's environment. To run it
 cd server && cp .env.example .env && npm install && npm run dev
 ```
 
+Every request carries the user's Supabase access token, and a user can only list or delete their own
+photos (`profilepic/profile<user id>.jpeg` and `headers/header<user id>.jpeg`). While `REQUIRE_AUTH` is off,
+requests without a token are still served so app builds from before tokens were sent keep working. Once
+those builds have been replaced, set `REQUIRE_AUTH=true` on Render to refuse them.
+
 It gets B2 authorization from the latest run of a cron-job.org job (4833053) that calls
 `b2_authorize_account` on a schedule, so if uploads start failing, check that job first.
