@@ -13,7 +13,9 @@ interface User extends SupabaseUser {
     followers?: string[];
     following?: string[];
     name?: string;
+    username?: string;
     bio?: string;
+    blocked?: string[];
     private?: boolean;
     favorites?: number[];
     church_id?: string;

@@ -1,112 +1,119 @@
 import React, { useContext, useEffect, useState } from "react";
-import { Text, View, StyleSheet, TouchableOpacity, ScrollView, useWindowDimensions } from "react-native";
-import { BlurView } from "expo-blur";
-import { AuthContext } from "../../../../components/authentication/AuthProvider";
-import { supabase } from "../../../../supabase";
-import SettingsStackHeader from "../../../../components/settings/SettingsStackHeader";
-import { colorSet } from "../../../../components/GlobalStyles";
+import { ActivityIndicator, Image, ScrollView, Text, TouchableOpacity, View } from "react-native";
+import { AuthContext } from "@/components/authentication/AuthProvider";
+import SettingsStackHeader from "@/components/settings/SettingsStackHeader";
+import { colorSet } from "@/components/GlobalStyles";
+import { toastError } from "@/components/GlobalFunctions";
+import { supabase } from "@/supabase";
 
+interface BlockedUser {
+    id: string;
+    username: string | null;
+    name: string | null;
+    imgurl: string | null;
+}
+
+// users.blocked holds the ids of the users this user has blocked
 export default function BlockedAccounts() {
-    const { height, width } = useWindowDimensions();
-    const [blockedusers, setBlockedUsers] = useState([]);
-    const { user } = useContext(AuthContext);
+    const { user, setUser } = useContext(AuthContext);
+    const [blockedUsers, setBlockedUsers] = useState<BlockedUser[]>([]);
+    const [loading, setLoading] = useState(true);
+    const [unblocking, setUnblocking] = useState<string | null>(null);
 
     useEffect(() => {
         if (!user) return;
         (async () => {
-            const { data, error } = await supabase.from("users").select("blocked").eq("email", user.email).single();
-            if (error) console.error(error);
-            else {
-                console.log("blocked users: ", data.blocked);
-                if (data.blocked !== null && data.blocked.length) setBlockedUsers(data.blocked);
+            const { data: me, error } = await supabase.from("users").select("blocked").eq("id", user.id).single();
+            if (error) {
+                console.error("Error fetching blocked list:", error);
+                toastError("Couldn't load blocked accounts.");
+                setLoading(false);
+                return;
             }
+            const ids: string[] = me.blocked ?? [];
+            if (ids.length === 0) {
+                setBlockedUsers([]);
+                setLoading(false);
+                return;
+            }
+            const { data: rows, error: rowsError } = await supabase
+                .from("users")
+                .select("id, username, name, imgurl")
+                .in("id", ids);
+            if (rowsError) {
+                console.error("Error fetching blocked users:", rowsError);
+                toastError("Couldn't load blocked accounts.");
+            } else setBlockedUsers(rows ?? []);
+            setLoading(false);
         })();
-    }, []);
+        // only on open; unblocking updates the list locally
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [user?.id]);
+
+    const unblock = async (blockedId: string) => {
+        if (!user || unblocking) return;
+        setUnblocking(blockedId);
+        // read the current list rather than trusting local state, so a block made elsewhere isn't dropped
+        const { data: me, error: readError } = await supabase.from("users").select("blocked").eq("id", user.id).single();
+        const blocked = ((me?.blocked as string[] | null) ?? []).filter((id) => id !== blockedId);
+        const { error } = readError
+            ? { error: readError }
+            : await supabase.from("users").update({ blocked }).eq("id", user.id);
+        setUnblocking(null);
+        if (error) {
+            console.error("Error unblocking user:", error);
+            toastError("Couldn't unblock, please try again.");
+            return;
+        }
+        setBlockedUsers((prev) => prev.filter((u) => u.id !== blockedId));
+        setUser((prev) => (prev ? { ...prev, blocked } : prev));
+    };
 
     return (
-        <View className="!bg-primary1 h-full">
-            <SettingsStackHeader currentPage={"Blocked Accounts"} navtoPage={"Privacy"} hideRightButton={true} />
-            {blockedusers.length !== 0 ? (
-                <ScrollView style={{ height: height * 0.708 }}>
-                    {blockedusers.map((item, key) => (
-                        <View key={key} style={[blockedstyles.blockedviews, { paddingTop: 17, paddingBottom: 24 }]}>
-                            {item[0]}
-                            <View style={{ marginLeft: 14 }}>
-                                <Text style={[blockedstyles.blockedviewstext, { fontSize: 16, paddingBottom: 8 }]}>
-                                    {item[1]}
+        <View className="flex-1 bg-primary1">
+            <SettingsStackHeader currentPage="Blocked Accounts" hideRightButton={true} />
+            {loading ? (
+                <ActivityIndicator size="large" className="mt-[30vh]" />
+            ) : blockedUsers.length === 0 ? (
+                <Text className="text-white text-xl text-center mt-[30vh]">No blocked accounts</Text>
+            ) : (
+                <ScrollView contentContainerClassName="px-6 pt-4 pb-32 gap-4">
+                    {blockedUsers.map((blocked) => (
+                        <View key={blocked.id} className="flex-row items-center gap-4">
+                            <Image
+                                source={
+                                    blocked.imgurl
+                                        ? { uri: blocked.imgurl }
+                                        : require("../../../../assets/images/blankpfp.png")
+                                }
+                                className="w-12 h-12 rounded-xl"
+                            />
+                            <View className="flex-1">
+                                <Text className="text-white text-base" numberOfLines={1}>
+                                    {blocked.name || blocked.username || "Unknown user"}
                                 </Text>
-                                <Text style={[blockedstyles.blockedviewstext, { fontSize: 14 }]}>{item[2]}</Text>
+                                {blocked.username && blocked.name ? (
+                                    <Text className="text-secondary6 text-sm" numberOfLines={1}>
+                                        @{blocked.username}
+                                    </Text>
+                                ) : null}
                             </View>
                             <TouchableOpacity
-                                onPress={() => console.log("Unblocked!")}
-                                style={{
-                                    overflow: "hidden",
-                                    width: width * 0.242666667,
-                                    height: height * 0.0492610837,
-                                    borderRadius: 15,
-                                    marginLeft: "auto",
-                                }}
+                                onPress={() => unblock(blocked.id)}
+                                disabled={unblocking !== null}
+                                className="rounded-2xl px-4 py-2 items-center justify-center min-w-[90px]"
+                                style={{ backgroundColor: colorSet.neutral11 }}
                             >
-                                <BlurView
-                                    intensity={5}
-                                    style={{
-                                        backgroundColor: colorSet.neutral11,
-                                        borderRadius: 15,
-                                        width: width * 0.242666667,
-                                        height: height * 0.0492610837,
-                                        alignItems: "center",
-                                        justifyContent: "center",
-                                    }}
-                                >
-                                    <Text style={{ color: "white", fontSize: 14 }}>Unblock</Text>
-                                </BlurView>
+                                {unblocking === blocked.id ? (
+                                    <ActivityIndicator color="white" />
+                                ) : (
+                                    <Text className="text-white text-sm">Unblock</Text>
+                                )}
                             </TouchableOpacity>
                         </View>
                     ))}
                 </ScrollView>
-            ) : (
-                <View
-                    style={[blockedstyles.blockedviews, { paddingTop: 17, paddingBottom: 24, marginTop: height * 0.3 }]}
-                >
-                    <Text
-                        style={[
-                            blockedstyles.blockedviewstext,
-                            { fontSize: 20, paddingBottom: 8, textAlign: "center" },
-                        ]}
-                    >
-                        No blocked accounts
-                    </Text>
-                </View>
             )}
         </View>
     );
 }
-
-const blockedstyles = StyleSheet.create({
-    blockedviews: {
-        flexDirection: "row",
-        paddingLeft: 24,
-        paddingRight: 24,
-        alignItems: "center",
-        justifyContent: "center",
-        paddingTop: 17,
-        width: "100%",
-    },
-
-    blockedviewstext: {
-        color: "white",
-    },
-
-    aboutbutton: {
-        flexDirection: "row",
-        marginLeft: 24,
-        alignItems: "center",
-        paddingVertical: 32,
-    },
-
-    abouttext: {
-        color: "white",
-        fontSize: 18,
-        marginLeft: 9,
-    },
-});

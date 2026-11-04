@@ -1,4 +1,4 @@
-import { useContext, useEffect, useRef, useState } from "react";
+import { useContext, useEffect, useMemo, useState } from "react";
 import {
     View,
     TouchableOpacity,
@@ -10,13 +10,13 @@ import {
     Dimensions,
     ActivityIndicator,
 } from "react-native";
-import MapView, { Marker } from "react-native-maps";
+import MapView, { Marker, Region } from "react-native-maps";
 import CurrentLocationIcon from "../../assets/icons/currentlocation.svg";
 import { FontAwesome } from "@expo/vector-icons";
 import { AuthContext, Church } from "../authentication/AuthProvider";
 import * as Location from "expo-location";
 import { colorSet } from "../GlobalStyles";
-import { router } from "expo-router/build/exports";
+import { router } from "expo-router";
 import { supabase } from "@/supabase";
 import { toastError } from "../GlobalFunctions";
 import { FlatList } from "react-native-gesture-handler";
@@ -30,20 +30,36 @@ export default function ViewMap({
     scrollRef: React.RefObject<FlatList<any> | null>;
     onMarkerandCardPress: (marker: Church, index: number) => void;
 }) {
-    const [start, setStart] = useState(0); // start index for slicing
-    const [end, setEnd] = useState(10); // end index for slicing
     const { location, setLocation, churches, user, setUser } = useContext(AuthContext);
     const { height, width } = useWindowDimensions();
-    const indexRef = useRef(0);
-    const animation = useRef(new Animated.Value(0));
-    const regionTimeout = useRef<NodeJS.Timeout | null>(null);
     const [curlat, setCurlat] = useState(40.73061);
     const [curlong, setCurlong] = useState(-73.935242);
+    const [region, setRegion] = useState<Region>({
+        latitude: curlat,
+        longitude: curlong,
+        latitudeDelta: 0.004757,
+        longitudeDelta: 0.006866,
+    });
 
     const CARD_HEIGHT = height / 14;
     const CARD_WIDTH = height / 3 - 50;
+    // card width + its horizontal margins; must match snapToInterval and getItemLayout
+    const CARD_SPACING = CARD_WIDTH * 1.2 + 20;
 
-    // console.log("churches in ViewMap:", churches);
+    // Only draw markers in (and around) the visible area, capped to the closest ones, so the map
+    // stays responsive as the number of churches grows. Each entry keeps its index in `churches`.
+    const visibleMarkers = useMemo(() => {
+        const inView = churches
+            .map((church, index) => ({ church, index }))
+            .filter(
+                ({ church }) =>
+                    Math.abs(church.lat - region.latitude) <= region.latitudeDelta &&
+                    Math.abs(church.lng - region.longitude) <= region.longitudeDelta
+            );
+        if (inView.length <= MAX_MARKERS) return inView;
+        const distance = (c: Church) => (c.lat - region.latitude) ** 2 + (c.lng - region.longitude) ** 2;
+        return inView.sort((a, b) => distance(a.church) - distance(b.church)).slice(0, MAX_MARKERS);
+    }, [churches, region]);
 
     useEffect(() => {
         if (location) {
@@ -291,57 +307,6 @@ export default function ViewMap({
         currentLocAnimate();
     };
 
-    useEffect(() => {
-        indexRef.current = 0;
-        animation.current = new Animated.Value(0);
-
-        const animatedListener = animation.current.addListener(({ value }) => {
-            let index = Math.floor(value / CARD_WIDTH + 0.3);
-
-            if (index >= churches.length) {
-                index = churches.length - 1;
-            }
-            if (index <= 0) {
-                index = 0;
-            }
-
-            if (regionTimeout.current) clearTimeout(regionTimeout.current);
-            regionTimeout.current = setTimeout(() => {
-                if (indexRef.current !== index) {
-                    indexRef.current = index;
-                    // Assuming you have access to mapRef for the Animated.MapView
-                    mapView.current?.animateToRegion(
-                        {
-                            latitude: churches[index].lat,
-                            longitude: churches[index].lng,
-                            latitudeDelta: 0.004757,
-                            longitudeDelta: 0.006866,
-                        },
-                        350
-                    );
-                }
-            }, 10);
-        });
-
-        return () => {
-            // Clean-up logic here (equivalent to componentWillUnmount)
-            animation.current.removeListener(animatedListener);
-            if (regionTimeout.current) clearTimeout(regionTimeout.current);
-        };
-    }, []);
-
-    // useEffect(() => {
-    //     const timer = setTimeout(() => {
-    //         console.log("Scrolling to index 3");
-    //         scrollRef.current?.scrollToIndex({
-    //             index: 3, // change this number to test
-    //             animated: true,
-    //         });
-    //     }, 1000); // small delay so the list fully mounts
-
-    //     return () => clearTimeout(timer);
-    // }, []);
-
     if (!user)
         return (
             <View
@@ -394,6 +359,7 @@ export default function ViewMap({
                 }}
                 customMapStyle={mapStyle}
                 onMapReady={() => currentLocAnimate()}
+                onRegionChangeComplete={setRegion}
                 userInterfaceStyle="dark"
                 loadingEnabled={true}
                 loadingIndicatorColor="#606060"
@@ -409,9 +375,9 @@ export default function ViewMap({
                         }}
                     />
                 </Marker>
-                {churches.map((marker, index) => (
+                {visibleMarkers.map(({ church: marker, index }) => (
                     <Marker
-                        key={index}
+                        key={marker.id}
                         coordinate={{ latitude: marker.lat, longitude: marker.lng }}
                         anchor={{ x: 0.5, y: 1 }}
                         onPress={() => onMarkerandCardPress(marker, index)}
@@ -436,20 +402,20 @@ export default function ViewMap({
             <Animated.FlatList
                 ref={scrollRef}
                 initialNumToRender={Math.min(10, churches.length)}
-                onEndReached={() => {
-                    console.log("onEndReached called. Current end:", end, "churches length:", churches.length);
-                    // User has scrolled to the bottom, append data
-                    if (end < churches.length) {
-                        console.log("End reached, appending data: ", end, end + 10);
-                        setEnd((prevEnd) => prevEnd + 10);
-                    }
-                }}
-                onScroll={(e) => {
-                    if (e.nativeEvent.contentOffset.y == 0 && start > 0) {
-                        console.log("Start reached, prepending data: ", start, start - 10);
-                        // User has scrolled to the top, prepend data
-                        setStart((prevStart) => prevStart - 10);
-                    }
+                onMomentumScrollEnd={(e) => {
+                    // move the map to whichever card the user swiped to
+                    const index = Math.round(e.nativeEvent.contentOffset.x / CARD_SPACING);
+                    const church = churches[Math.min(Math.max(index, 0), churches.length - 1)];
+                    if (!church) return;
+                    mapView.current?.animateToRegion(
+                        {
+                            latitude: church.lat,
+                            longitude: church.lng,
+                            latitudeDelta: 0.004757,
+                            longitudeDelta: 0.006866,
+                        },
+                        350
+                    );
                 }}
                 initialScrollIndex={0}
                 onScrollToIndexFailed={(info) => {
@@ -461,7 +427,7 @@ export default function ViewMap({
                 horizontal
                 scrollEventThrottle={1}
                 showsHorizontalScrollIndicator={false}
-                snapToInterval={CARD_WIDTH * 1.2 + 20}
+                snapToInterval={CARD_SPACING}
                 snapToAlignment="center"
                 style={{ ...styles.scrollView, width: width }}
                 contentContainerStyle={{
@@ -470,17 +436,7 @@ export default function ViewMap({
                 }}
                 data={churches}
                 keyExtractor={(item) => item.id.toString()}
-                // getItemLayout={(_, index) => ({
-                //     length: CARD_WIDTH * 1.2 + 20,
-                //     offset: (CARD_WIDTH * 1.2 + 20) * index,
-                //     index,
-                // })}
-                getItemLayout={(data, index) => {
-                    const length = CARD_WIDTH * 1.2 + 20;
-                    const offset = length * index;
-                    // console.log("getItemLayout →", { index, length, offset });
-                    return { length, offset, index };
-                }}
+                getItemLayout={(_, index) => ({ length: CARD_SPACING, offset: CARD_SPACING * index, index })}
                 renderItem={({ item: marker, index }) => {
                     // console.log("Rendering marker:", marker);
                     return (
@@ -531,13 +487,10 @@ export default function ViewMap({
                                     const { data, error } = await supabase
                                         .from("users")
                                         .select("favorites")
-                                        .eq("email", user.email)
+                                        .eq("id", user.id)
                                         .single();
-                                    if (error) console.log("error:", error);
-                                    else {
-                                        console.log("data.favorites:", data.favorites);
-                                        setUser({ ...user, favorites: data.favorites });
-                                    }
+                                    if (error) console.error("Error refreshing favorites:", error);
+                                    else setUser((prev) => (prev ? { ...prev, favorites: data.favorites } : prev));
                                     router.push({
                                         pathname: "/(tabs)/church-details",
                                         params: { churchId: marker.id },
@@ -558,6 +511,8 @@ export default function ViewMap({
         </View>
     );
 }
+
+const MAX_MARKERS = 150;
 
 const styles = StyleSheet.create({
     scrollView: {

@@ -41,8 +41,13 @@ export default function Maps() {
         if (search === "") {
             setSearchResults([]);
         } else {
+            const query = search.trim().toLowerCase();
             setSearchResults(
-                churches.filter((church) => containsAllLetters(church.name.toLowerCase(), search.toLowerCase()))
+                churches.filter(
+                    (church) =>
+                        church.name.toLowerCase().includes(query) ||
+                        church.formatted_address?.toLowerCase().includes(query)
+                )
             );
         }
         // If searchResults is not empty, set isPressableVisible to true
@@ -57,11 +62,7 @@ export default function Maps() {
         }
     }, [searchResults]);
 
-    function containsAllLetters(word: string, search: string) {
-        let letters = Array.from(search);
-        return letters.every((letter) => word.includes(letter));
-    }
-
+    // index must be the church's position in `churches` (the card list), not in a filtered list
     const onMarkerandCardPress = (marker: Church, index: number) => {
         setIsPressableVisible(false);
         setIsScrollViewVisible(false);
@@ -77,10 +78,7 @@ export default function Maps() {
             1000
         );
 
-        // Use the provided index, or find it in the churches array
-        const targetIndex = index !== undefined ? index : churches.findIndex((church) => church.name === marker.name);
-
-        console.log("scrolling to:", targetIndex, "of", churches.length, "churches");
+        const targetIndex = churches[index]?.id === marker.id ? index : churches.findIndex((c) => c.id === marker.id);
 
         // Ensure index is valid before scrolling
         if (targetIndex >= 0 && targetIndex < churches.length && scrollRef.current) {
@@ -168,13 +166,15 @@ export default function Maps() {
                                 maxHeight: height * 0.8,
                             }}
                         >
-                            {searchResults.map((church, key) => (
+                            {searchResults.map((church) => (
                                 <TouchableOpacity
-                                    key={key}
+                                    key={church.id}
                                     style={styles.card}
                                     onPress={() =>
-                                        // navigation.navigate('ChurchDetails', { church: church })
-                                        onMarkerandCardPress(church, key)
+                                        onMarkerandCardPress(
+                                            church,
+                                            churches.findIndex((c) => c.id === church.id)
+                                        )
                                     }
                                 >
                                     {/* if photo  reference is undefined, use icon, which is a square, so also alter styles */}

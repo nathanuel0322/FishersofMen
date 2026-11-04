@@ -8,7 +8,7 @@ import { router } from "expo-router";
 export default function Settings() {
     return (
         <View className="!bg-primary1 h-full">
-            <SettingsStackHeader currentPage={"Settings"} navtoPage={"ProfileMain"} hideRightButton={true} />
+            <SettingsStackHeader currentPage={"Settings"} hideRightButton={true} />
             <View style={{ left: 0 }}>
                 <TouchableOpacity
                     style={settingsstyles.settingspressables}
@@ -17,7 +17,10 @@ export default function Settings() {
                     <PrivacyIcon />
                     <Text style={settingsstyles.settingspressablestext}>Privacy</Text>
                 </TouchableOpacity>
-                <TouchableOpacity style={settingsstyles.settingspressables}>
+                <TouchableOpacity
+                    style={settingsstyles.settingspressables}
+                    onPress={() => router.push("/(tabs)/profile/settings/accountdetails")}
+                >
                     <AccountIcon />
                     <Text style={settingsstyles.settingspressablestext}>Account Details</Text>
                 </TouchableOpacity>

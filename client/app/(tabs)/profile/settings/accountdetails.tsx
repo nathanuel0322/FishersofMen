@@ -1,91 +1,36 @@
-import React, { useEffect } from "react";
-import { Text, View, StyleSheet, TouchableOpacity, useWindowDimensions } from "react-native";
-import { BlurView } from "expo-blur";
-import ArrowLeftIcon from "../../../../assets/icons/arrow-left-icon.svg";
-import PrivacyIcon from "../../../../assets/icons/privacyicon.svg";
-import AccountIcon from "../../../../assets/icons/accountdetailicon.svg";
-import { colorSet } from "../../../../components/GlobalStyles";
-import { hideNavBar, showNavBar } from "../../../../components/GlobalFunctions";
-import { NavigationProp, NavigationState } from "@react-navigation/native";
-import { router } from "expo-router";
+import React, { useContext } from "react";
+import { KeyboardAvoidingView, Platform, ScrollView, Text, View } from "react-native";
+import { AuthContext } from "@/components/authentication/AuthProvider";
+import SettingsStackHeader from "@/components/settings/SettingsStackHeader";
+import ChangePasswordForm from "@/components/ChangePasswordForm";
+import { colorSet } from "@/components/GlobalStyles";
 
-export default function AccountDetails({
-    navigation,
-}: {
-    navigation: Omit<NavigationProp<ReactNavigation.RootParamList>, "getState"> & {
-        getState(): NavigationState | undefined;
-    };
-}) {
-    const { height, width } = useWindowDimensions();
-
-    useEffect(() => {
-        hideNavBar(navigation);
-        return () => showNavBar(navigation, width);
-    }, [navigation, width]);
+export default function AccountDetails() {
+    const { user } = useContext(AuthContext);
 
     return (
-        <View>
-            <View
-                style={{
-                    backgroundColor: colorSet.neutral12,
-                    flexDirection: "row",
-                    width: "100%",
-                    height: height * 0.184729064,
-                    alignItems: "center",
-                }}
-            >
-                <TouchableOpacity
-                    style={{
-                        marginLeft: 27,
-                        overflow: "hidden",
-                        width: width * 0.133333333,
-                        height: width * 0.133333333,
-                        borderRadius: 46,
-                        top: 10,
-                    }}
-                    onPress={() => router.back()}
-                >
-                    <BlurView
-                        intensity={5}
-                        style={{
-                            backgroundColor: colorSet.neutral11,
-                            borderRadius: 46,
-                            width: width * 0.133333333,
-                            height: width * 0.133333333,
-                            alignItems: "center",
-                            justifyContent: "center",
-                        }}
-                    >
-                        <ArrowLeftIcon />
-                    </BlurView>
-                </TouchableOpacity>
-                <Text style={{ color: "white", fontSize: 20, paddingLeft: width * 0.215, top: 10 }}>Settings</Text>
-            </View>
-            <View style={{ left: 0 }}>
-                <TouchableOpacity style={settingsstyles.settingspressables}>
-                    <PrivacyIcon />
-                    <Text style={settingsstyles.settingspressablestext}>Privacy</Text>
-                </TouchableOpacity>
-                <TouchableOpacity style={settingsstyles.settingspressables}>
-                    <AccountIcon />
-                    <Text style={settingsstyles.settingspressablestext}>Account Details</Text>
-                </TouchableOpacity>
-            </View>
-        </View>
+        <KeyboardAvoidingView className="flex-1 bg-primary1" behavior={Platform.OS === "ios" ? "padding" : undefined}>
+            <SettingsStackHeader currentPage="Account Details" hideRightButton={true} />
+            <ScrollView contentContainerClassName="px-6 pt-6 pb-32 gap-8" keyboardShouldPersistTaps="handled">
+                <View className="gap-4">
+                    <Text className="text-white text-lg">Account</Text>
+                    <Row label="Email" value={user?.email} />
+                    <Row label="Username" value={user?.username} />
+                </View>
+                <View className="gap-4">
+                    <Text className="text-white text-lg">Change Password</Text>
+                    <ChangePasswordForm />
+                </View>
+            </ScrollView>
+        </KeyboardAvoidingView>
     );
 }
 
-const settingsstyles = StyleSheet.create({
-    settingspressables: {
-        flexDirection: "row",
-        marginLeft: 24,
-        alignItems: "center",
-        paddingVertical: 32,
-    },
-
-    settingspressablestext: {
-        color: "white",
-        fontSize: 18,
-        marginLeft: 9,
-    },
-});
+function Row({ label, value }: { label: string; value?: string }) {
+    return (
+        <View className="rounded-xl px-4 py-3 gap-1" style={{ backgroundColor: colorSet.neutral11 }}>
+            <Text className="text-secondary6 text-sm">{label}</Text>
+            <Text className="text-white text-base">{value || "—"}</Text>
+        </View>
+    );
+}

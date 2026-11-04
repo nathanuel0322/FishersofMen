@@ -10,12 +10,10 @@ export default function SettingsStackHeader({
     currentPage,
     hideLeftButton = false,
     hideRightButton = false,
-    navtoPage,
 }: {
     currentPage: string;
     hideLeftButton?: boolean;
     hideRightButton?: boolean;
-    navtoPage?: string;
 }) {
     const { height } = useWindowDimensions();
     const navigation = useNavigation();
@@ -31,12 +29,8 @@ export default function SettingsStackHeader({
                         marginTop: "5%",
                     },
                 ]}
-                onPress={() => {
-                    if (navtoPage) router.push(navtoPage);
-                    else {
-                        if (!hideLeftButton) router.back();
-                    }
-                }}
+                disabled={hideLeftButton}
+                onPress={() => router.back()}
             >
                 <Ionicons name="chevron-back" size={30} color="white" />
             </TouchableOpacity>

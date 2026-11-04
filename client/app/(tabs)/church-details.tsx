@@ -7,19 +7,17 @@ import { router, useLocalSearchParams } from "expo-router";
 import { AuthContext, Church } from "@/components/authentication/AuthProvider";
 import { colorSet, GlobalStyles } from "@/components/GlobalStyles";
 import { supabase } from "@/supabase";
+import { toastError } from "@/components/GlobalFunctions";
 
 const AnimatedPath = Animated.createAnimatedComponent(Path);
 
 export default function ChurchDetails() {
-    const { user, churches } = useContext(AuthContext);
+    const { user, setUser, churches } = useContext(AuthContext);
     // console.log("user favorites:", user.favorites)
     const { churchId } = useLocalSearchParams();
     const [isFavorite, setIsFavorite] = useState<boolean | null>(null);
     const [church, setChurch] = useState<Church | null>(null);
-
-    useEffect(() => {
-        console.log("isFavorite changed to:", isFavorite);
-    }, [isFavorite]);
+    const [savingFavorite, setSavingFavorite] = useState(false);
 
     useEffect(() => {
         if (!user || !church || user.favorites === undefined) return;
@@ -80,30 +78,26 @@ export default function ChurchDetails() {
                 {/* Favorite Button */}
                 <TouchableOpacity
                     style={{ alignItems: "center", justifyContent: "center", padding: 16 }}
+                    disabled={savingFavorite}
                     onPress={async () => {
-                        console.log("isFavorite initially:", isFavorite);
-                        setIsFavorite(!isFavorite);
-                        if (isFavorite) {
-                            const { error } = await supabase
-                                .from("users")
-                                .update({
-                                    favorites: user.favorites
-                                        ? user.favorites.filter((favorite) => favorite !== church.id)
-                                        : [],
-                                })
-                                .eq("email", user.email);
-                            if (error) console.log("error:", error);
-                        } else {
-                            console.log(
-                                "favorites will now be:",
-                                user.favorites ? [...user.favorites, church.id] : [church.id]
-                            );
-                            const { error } = await supabase
-                                .from("users")
-                                .update({ favorites: user.favorites ? [...user.favorites, church.id] : [church.id] })
-                                .eq("email", user.email);
-                            if (error) console.log("error:", error);
+                        const wasFavorite = !!isFavorite;
+                        const current = user.favorites ?? [];
+                        const favorites = wasFavorite
+                            ? current.filter((favorite) => favorite !== church.id)
+                            : [...current.filter((favorite) => favorite !== church.id), church.id];
+                        // optimistic update, rolled back if the write fails
+                        setIsFavorite(!wasFavorite);
+                        setSavingFavorite(true);
+                        const { error } = await supabase.from("users").update({ favorites }).eq("id", user.id);
+                        setSavingFavorite(false);
+                        if (error) {
+                            console.error("Error updating favorites:", error);
+                            setIsFavorite(wasFavorite);
+                            toastError("Couldn't update favorites, please try again.");
+                            return;
                         }
+                        // keep the shared user in sync so the next toggle starts from the saved list
+                        setUser((prev) => (prev ? { ...prev, favorites } : prev));
                     }}
                 >
                     {/* <Feather name="star" size={36} color="yellow" /> */}

@@ -22,11 +22,11 @@ import SettingsIcon from "../../../assets/icons/settingsicon.svg";
 import LogoutIcon from "../../../assets/icons/logouticon.svg";
 import { router, useFocusEffect, useNavigation } from "expo-router";
 import { AuthContext } from "../../../components/authentication/AuthProvider";
-import { hideNavBar, showNavBar, uploadFileToBackblaze } from "../../../components/GlobalFunctions";
+import { hideNavBar, showNavBar, toastError, uploadFileToBackblaze } from "../../../components/GlobalFunctions";
 import { colorSet } from "../../../components/GlobalStyles";
 
 export default function ProfileMain() {
-    const { logout, user } = useContext(AuthContext);
+    const { logout, user, setUser } = useContext(AuthContext);
     const [uploadingcover, setUploadingCover] = useState(false);
     const [uploadingpfp, setUploadingPFP] = useState(false);
     const [cover, setCover] = useState<string | null>(user?.coverurl ? user.coverurl : null);
@@ -48,22 +48,29 @@ export default function ProfileMain() {
     };
 
     const handleImagePicked = async (result: ImagePicker.ImagePickerResult, folder: string) => {
+        if (!user) return;
         try {
             if (folder === "headers") setUploadingCover(true);
             else setUploadingPFP(true);
 
-            if (!user) return;
-
             const existingUrl = folder === "profilepic" ? user.imgurl : user.coverurl;
 
-            // console.log("manipResult: " + manipResult.base64);
             const uploadUrl = await uploadFileToBackblaze(result, folder, !!existingUrl);
-            console.log("uploadUrl: " + uploadUrl);
-            if (folder === "headers") setCover(uploadUrl);
-            else setPFP(uploadUrl);
+            // uploadFileToBackblaze returns null on failure: keep the current image and tell the user
+            if (!uploadUrl) {
+                toastError("Upload failed, please try again.");
+                return;
+            }
+            if (folder === "headers") {
+                setCover(uploadUrl);
+                setUser((prev) => (prev ? { ...prev, coverurl: uploadUrl } : prev));
+            } else {
+                setPFP(uploadUrl);
+                setUser((prev) => (prev ? { ...prev, imgurl: uploadUrl } : prev));
+            }
         } catch (e) {
-            console.log(e);
-            alert("Upload failed, sorry :(");
+            console.error(e);
+            toastError("Upload failed, please try again.");
         } finally {
             if (folder === "headers") setUploadingCover(false);
             else setUploadingPFP(false);
@@ -232,9 +239,13 @@ export default function ProfileMain() {
                         </View>
                     </View>
                     <View style={{ marginTop: height < 900 ? height * 0.06 : height * 0.0172786177 }}>
-                        <Text style={{ color: "white", fontSize: 20 }}>{user?.name}</Text>
+                        <Text style={{ color: "white", fontSize: 20 }}>{user?.name || user?.username}</Text>
                     </View>
                     <TouchableOpacity
+                        onPress={() => {
+                            hideNavBar(navigation);
+                            router.push("/(tabs)/profile/edit");
+                        }}
                         style={{
                             backgroundColor: colorSet.red7,
                             paddingHorizontal: width * 0.05,

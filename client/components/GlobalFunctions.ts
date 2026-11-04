@@ -98,7 +98,7 @@ const binaryImage = base64ToUint8Array(base64);
         const { data: userdata, error: usererror } = await supabase
             .from("users")
             .select("*")
-            .eq("email", user.user_metadata.email)
+            .eq("id", user.id)
             .single();
         if (usererror) {
             console.error("Error getting user:", usererror);
@@ -173,7 +173,7 @@ const binaryImage = base64ToUint8Array(base64);
                 const { data, error } = await supabase
                     .from("users")
                     .update(updateObject)
-                    .eq("email", user.user_metadata.email)
+                    .eq("id", user.id)
                     .select();
                 if (error) {
                     console.error("Error inserting file into database:", error);

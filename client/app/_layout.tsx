@@ -90,6 +90,8 @@ function Routes() {
                 <Stack.Screen name="email-login" options={{ headerShown: false }} />
                 <Stack.Screen name="email-signup" options={{ headerShown: false }} />
             </Stack.Protected>
+            {/* reachable signed in or out: the reset link signs the user in partway through */}
+            <Stack.Screen name="reset-password" options={{ headerShown: false }} />
         </Stack>
     );
 }

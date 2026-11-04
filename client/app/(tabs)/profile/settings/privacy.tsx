@@ -24,7 +24,7 @@ export default function Privacy() {
 
     return (
         <View className="!bg-primary1 h-full">
-            <SettingsStackHeader currentPage={"Privacy"} navtoPage={"Settings"} hideRightButton={true} />
+            <SettingsStackHeader currentPage={"Privacy"} hideRightButton={true} />
             <View style={{ left: 0 }}>
                 <Text style={[settingsstyles.settingspressablestext, { marginLeft: 24, marginTop: 16 }]}>
                     Account Privacy
@@ -43,7 +43,7 @@ export default function Privacy() {
                             const { data, error } = await supabase
                                 .from("users")
                                 .update({ private: value })
-                                .eq("email", user.email)
+                                .eq("id", user.id)
                                 .select();
                             if (error) console.error("error updating user data:", error);
                             else {
