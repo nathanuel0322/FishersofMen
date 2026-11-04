@@ -73,7 +73,6 @@ function Routes() {
     const { loading, session } = useContext(AuthContext);
 
     if (loading) {
-        console.log("Loading session...");
         return (
             <View style={GlobalStyles.container}>
                 <ActivityIndicator size="large" />
@@ -85,11 +84,19 @@ function Routes() {
         <Stack initialRouteName={session ? "(tabs)" : "email-login"}>
             <Stack.Protected guard={!!session}>
                 <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
+                <Stack.Screen name="post/new" options={{ headerShown: false, presentation: "modal" }} />
+                <Stack.Screen name="post/[postId]" options={{ headerShown: false }} />
+                <Stack.Screen name="user/[userId]" options={{ headerShown: false }} />
+                <Stack.Screen name="people" options={{ headerShown: false }} />
+                <Stack.Screen name="follow-requests" options={{ headerShown: false }} />
+                <Stack.Screen name="church-admin/[churchId]" options={{ headerShown: false }} />
             </Stack.Protected>
             <Stack.Protected guard={!session}>
                 <Stack.Screen name="email-login" options={{ headerShown: false }} />
                 <Stack.Screen name="email-signup" options={{ headerShown: false }} />
             </Stack.Protected>
+            {/* reachable signed in or out: the reset link signs the user in partway through */}
+            <Stack.Screen name="reset-password" options={{ headerShown: false }} />
         </Stack>
     );
 }

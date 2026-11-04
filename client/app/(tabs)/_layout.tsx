@@ -24,7 +24,6 @@ export default function TabLayout() {
                 console.error("Error fetching churches in layout:", error);
                 return;
             }
-            // console.log("Fetched churches in layout:", data);
             setChurches(data);
         })();
     }, []);

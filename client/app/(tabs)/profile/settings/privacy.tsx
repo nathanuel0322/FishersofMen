@@ -7,15 +7,12 @@ import { AuthContext } from "../../../../components/authentication/AuthProvider"
 import { supabase } from "../../../../supabase";
 import SettingsStackHeader from "../../../../components/settings/SettingsStackHeader";
 import { router } from "expo-router";
+import { toastError } from "../../../../components/GlobalFunctions";
 
 export default function Privacy() {
     const { width } = useWindowDimensions();
     const { user, setUser } = useContext(AuthContext);
     const [isPrivate, setIsPrivate] = useState(false);
-
-    //   useEffect(() => {
-    //     console.log("isPrivate updated to:", isPrivate);
-    //   }, [isPrivate]);
 
     useEffect(() => {
         if (!user) return;
@@ -24,7 +21,7 @@ export default function Privacy() {
 
     return (
         <View className="!bg-primary1 h-full">
-            <SettingsStackHeader currentPage={"Privacy"} navtoPage={"Settings"} hideRightButton={true} />
+            <SettingsStackHeader currentPage={"Privacy"} hideRightButton={true} />
             <View style={{ left: 0 }}>
                 <Text style={[settingsstyles.settingspressablestext, { marginLeft: 24, marginTop: 16 }]}>
                     Account Privacy
@@ -40,14 +37,11 @@ export default function Privacy() {
                         ios_backgroundColor="rgba(14, 17, 28, 1)"
                         onValueChange={async (value) => {
                             if (!user) return;
-                            const { data, error } = await supabase
-                                .from("users")
-                                .update({ private: value })
-                                .eq("email", user.email)
-                                .select();
-                            if (error) console.error("error updating user data:", error);
-                            else {
-                                console.log("data:", data);
+                            const { error } = await supabase.from("users").update({ private: value }).eq("id", user.id);
+                            if (error) {
+                                console.error("Error updating privacy:", error);
+                                toastError("Couldn't update your privacy setting.");
+                            } else {
                                 setIsPrivate(value);
                                 setUser({ ...user, private: value });
                             }

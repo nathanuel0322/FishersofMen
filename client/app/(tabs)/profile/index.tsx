@@ -12,9 +12,7 @@ import {
     useWindowDimensions,
 } from "react-native";
 import * as ImagePicker from "expo-image-picker";
-import { manipulateAsync } from "expo-image-manipulator";
 import BottomSheet from "@gorhom/bottom-sheet";
-import * as FileSystem from "expo-file-system";
 import { Ionicons } from "@expo/vector-icons";
 import Sepline from "../../../assets/icons/sepline.svg";
 import UploadIcon from "../../../assets/icons/uploadicon.svg";
@@ -22,48 +20,54 @@ import SettingsIcon from "../../../assets/icons/settingsicon.svg";
 import LogoutIcon from "../../../assets/icons/logouticon.svg";
 import { router, useFocusEffect, useNavigation } from "expo-router";
 import { AuthContext } from "../../../components/authentication/AuthProvider";
-import { hideNavBar, showNavBar, uploadFileToBackblaze } from "../../../components/GlobalFunctions";
+import { hideNavBar, showNavBar, toastError, uploadFileToBackblaze } from "../../../components/GlobalFunctions";
 import { colorSet } from "../../../components/GlobalStyles";
+import { fetchProfile } from "../../../components/profile/profiles";
 
 export default function ProfileMain() {
-    const { logout, user } = useContext(AuthContext);
+    const { logout, user, setUser } = useContext(AuthContext);
     const [uploadingcover, setUploadingCover] = useState(false);
     const [uploadingpfp, setUploadingPFP] = useState(false);
     const [cover, setCover] = useState<string | null>(user?.coverurl ? user.coverurl : null);
     const [pfp, setPFP] = useState(user?.imgurl ? user?.imgurl : null);
     const { height, width } = useWindowDimensions();
     const navigation = useNavigation();
-
-    // console.log("pfp: " + pfp);
+    const [stats, setStats] = useState<{ followers: number; following: number; pending: number } | null>(null);
 
     const bottomSheetRef = useRef<BottomSheet>(null);
     const snapPoints = useMemo(() => [0.1, "20%"], []);
 
     const pickImage = async (folder: string) => {
         let result = await ImagePicker.launchImageLibraryAsync({ quality: 0.5, base64: true });
-        // console.log("pickerResult: " + pickerResult.assets[0].base64);
         if (!result.canceled) {
             handleImagePicked(result, folder);
         }
     };
 
     const handleImagePicked = async (result: ImagePicker.ImagePickerResult, folder: string) => {
+        if (!user) return;
         try {
             if (folder === "headers") setUploadingCover(true);
             else setUploadingPFP(true);
 
-            if (!user) return;
-
             const existingUrl = folder === "profilepic" ? user.imgurl : user.coverurl;
 
-            // console.log("manipResult: " + manipResult.base64);
             const uploadUrl = await uploadFileToBackblaze(result, folder, !!existingUrl);
-            console.log("uploadUrl: " + uploadUrl);
-            if (folder === "headers") setCover(uploadUrl);
-            else setPFP(uploadUrl);
+            // uploadFileToBackblaze returns null on failure: keep the current image and tell the user
+            if (!uploadUrl) {
+                toastError("Upload failed, please try again.");
+                return;
+            }
+            if (folder === "headers") {
+                setCover(uploadUrl);
+                setUser((prev) => (prev ? { ...prev, coverurl: uploadUrl } : prev));
+            } else {
+                setPFP(uploadUrl);
+                setUser((prev) => (prev ? { ...prev, imgurl: uploadUrl } : prev));
+            }
         } catch (e) {
-            console.log(e);
-            alert("Upload failed, sorry :(");
+            console.error(e);
+            toastError("Upload failed, please try again.");
         } finally {
             if (folder === "headers") setUploadingCover(false);
             else setUploadingPFP(false);
@@ -76,14 +80,28 @@ export default function ProfileMain() {
         }, [width])
     );
 
+    // follower counts and pending requests come from the follows table (refreshed whenever the tab is shown)
+    useFocusEffect(
+        useCallback(() => {
+            if (!user?.id) return;
+            fetchProfile(user.id)
+                .then((profile) => {
+                    if (profile)
+                        setStats({
+                            followers: profile.followers_count,
+                            following: profile.following_count,
+                            pending: profile.pending_requests_count ?? 0,
+                        });
+                })
+                .catch(() => {});
+        }, [user?.id])
+    );
+
     return (
         <View style={{ flex: 1, backgroundColor: colorSet.primary1 }}>
             <ScrollView style={{ width: width, flexDirection: "column", minHeight: height }}>
                 <View style={{ top: 0, flex: 1, flexDirection: "row", position: "absolute", width: "100%" }}>
                     <View className="flex flex-row-reverse items-center justify-between w-full px-4">
-                        {/* <TouchableOpacity style={profilestyles.headerbuttons} onPress={() => navigation.goBack()}>
-                            <Ionicons name="chevron-back" size={27} color="white" />
-                        </TouchableOpacity> */}
                         <TouchableOpacity
                             style={profilestyles.headerbuttons}
                             onPress={() => {
@@ -93,6 +111,13 @@ export default function ProfileMain() {
                             }}
                         >
                             <Entypo name="dots-three-vertical" size={27} color={"white"} />
+                        </TouchableOpacity>
+                        <TouchableOpacity
+                            style={profilestyles.headerbuttons}
+                            onPress={() => router.push("/people")}
+                            accessibilityLabel="Find people"
+                        >
+                            <Ionicons name="person-add-outline" size={24} color="white" />
                         </TouchableOpacity>
                     </View>
                     <Pressable
@@ -155,9 +180,7 @@ export default function ProfileMain() {
                                     paddingBottom: 4,
                                 }}
                             >
-                                {user?.followers !== null && user?.followers?.length !== 0
-                                    ? user?.followers?.length
-                                    : 0}
+                                {stats?.followers ?? 0}
                             </Text>
                             <Text className="" style={{ color: colorSet.secondary6, fontSize: 13 }}>
                                 Followers
@@ -215,9 +238,7 @@ export default function ProfileMain() {
                                     paddingBottom: 4,
                                 }}
                             >
-                                {user?.following !== null && user?.following?.length !== 0
-                                    ? user?.following?.length
-                                    : 0}
+                                {stats?.following ?? 0}
                             </Text>
                             <Text
                                 style={[
@@ -232,9 +253,13 @@ export default function ProfileMain() {
                         </View>
                     </View>
                     <View style={{ marginTop: height < 900 ? height * 0.06 : height * 0.0172786177 }}>
-                        <Text style={{ color: "white", fontSize: 20 }}>{user?.name}</Text>
+                        <Text style={{ color: "white", fontSize: 20 }}>{user?.name || user?.username}</Text>
                     </View>
                     <TouchableOpacity
+                        onPress={() => {
+                            hideNavBar(navigation);
+                            router.push("/(tabs)/profile/edit");
+                        }}
                         style={{
                             backgroundColor: colorSet.red7,
                             paddingHorizontal: width * 0.05,
@@ -250,52 +275,23 @@ export default function ProfileMain() {
                             Edit Profile
                         </Text>
                     </TouchableOpacity>
+                    {stats && stats.pending > 0 && (
+                        <TouchableOpacity
+                            className="mt-3 rounded-xl px-4 py-2 flex-row items-center gap-2"
+                            style={{ backgroundColor: colorSet.neutral11 }}
+                            onPress={() => router.push("/follow-requests")}
+                        >
+                            <Ionicons name="person-add" size={16} color="white" />
+                            <Text className="text-white">
+                                {stats.pending} follow request{stats.pending === 1 ? "" : "s"}
+                            </Text>
+                        </TouchableOpacity>
+                    )}
                     {user?.bio && (
                         <View className="text-secondary6 text-center w-3/4 mt-3 justify-center content-center">
                             <Text style={{ color: "white", textAlign: "center", fontSize: 15 }}>{user.bio}</Text>
                         </View>
                     )}
-                    {/* <View style={[profilestyles.profilebuttons, {flex: 1, justifyContent: 'center',}]}>
-            <Pressable
-              onPress={() => [setFollowing(!following), console.log('following is ' + !following)]}
-              style={[
-                profilestyles.buttons, 
-                {
-                  flexDirection: 'row',
-                  backgroundColor: following ? 'transparent' : colorSet.primary4,
-                  justifyContent: 'center',
-                  alignItems: 'center',
-                  marginRight: 4,
-                  width: width * .434666667,
-                  height: height > 900 ?  height * .0492610837 : height * .06,
-                  borderWidth: 2,
-                  borderColor: following ? colorSet.neutral5 : colorSet.primary4, 
-                }
-              ]}
-            >
-              <Text
-                style={{
-                  color: 'white',
-                  textAlign: 'center',
-                  fontSize: 15,
-                }}
-              >
-                {following ? 'Following' : 'Follow'}
-              </Text>
-              {following ?
-                <View
-                  style={{
-                    marginLeft: 8,
-                    top: 0.5,
-                  }}
-                >
-                  <ArrowDown />
-                </View>
-              : 
-                <></>
-              }
-            </Pressable>
-          </View> */}
                 </View>
                 <View
                     style={{
@@ -326,7 +322,6 @@ export default function ProfileMain() {
                     <Pressable
                         style={profilestyles.bottomsheetpressables}
                         onPress={() => {
-                            console.log("Settings pressed");
                             router.push("/(tabs)/profile/settings");
                             bottomSheetRef.current?.close();
                             hideNavBar(navigation);

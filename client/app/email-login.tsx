@@ -1,15 +1,17 @@
 import { useState } from "react";
+import * as Linking from "expo-linking";
 import { View, Text, TouchableOpacity, Image, StyleSheet, KeyboardAvoidingView, Platform } from "react-native";
 import { router } from "expo-router";
 import FormInput from "../components/FormInput.tsx";
 import { colorSet, GlobalStyles } from "../components/GlobalStyles.ts";
 import { supabase } from "../supabase.ts";
 import FormButton from "@/components/FormButton.tsx";
-import { toastError } from "@/components/GlobalFunctions.ts";
+import { toastError, toastSuccess } from "@/components/GlobalFunctions.ts";
 
 const LoginScreen = () => {
     const [email, setEmail] = useState("");
     const [password, setPassword] = useState("");
+    const [sendingReset, setSendingReset] = useState(false);
 
     return (
         <KeyboardAvoidingView style={GlobalStyles.container} behavior={Platform.OS === "ios" ? "padding" : "height"}>
@@ -39,43 +41,36 @@ const LoginScreen = () => {
                         toastError("Please enter all fields.");
                         return;
                     }
-                    const { error } = await supabase.auth.signInWithPassword({ email, password });
-                    if (error) {
-                        // quickly check to see if email exists in users table
-                        const { data: userdata, error: usererror } = await supabase
-                            .from("users")
-                            .select("email")
-                            .eq("email", email);
-                        if (usererror) {
-                            console.error("Error fetching user data:", usererror);
-                            toastError("Error signing in, please try again later.");
-                            return;
-                        }
-                        if (userdata.length !== 0) toastError("Invalid login credentials!");
-                        else toastError("No user with that email exists.");
-                        return;
-                    }
-                    console.log("Signed in!");
-                    // Proceed with the normal flow
-                    // router.replace("/(tabs)");
+                    const { error } = await supabase.auth.signInWithPassword({ email: email.trim(), password });
+                    // Same message whether or not the email has an account, so sign-in can't be used
+                    // to find out who uses the app. The auth listener handles navigation on success.
+                    if (error)
+                        toastError(
+                            /invalid login credentials/i.test(error.message) ? "Incorrect email or password." : error.message
+                        );
                 }}
             />
-            {/* <TouchableOpacity style={styles.forgotButton} onPress={async() => {
-        if (email === "") {
-          Alert.alert("Please enter your email address.")
-        } else {
-          const { data, error } = await supabase.auth.resetPasswordForEmail(email)
-          if (error) {
-            console.log(error)
-            Alert.alert("There was an error sending the password reset email.")
-          } else {
-            console.log(data)
-            Alert.alert("Password reset email sent.")
-          }
-        }
-      }}>
-        <Text style={[styles.navButtonText, {color: GlobalStyles.colorSet.accent1}]}>Forgot Password?</Text>
-      </TouchableOpacity> */}
+            <TouchableOpacity
+                style={styles.forgotButton}
+                disabled={sendingReset}
+                onPress={async () => {
+                    if (!email) {
+                        toastError("Enter your email above, then tap Forgot Password.");
+                        return;
+                    }
+                    setSendingReset(true);
+                    // The link opens app/reset-password.tsx. This URL must be in the Supabase project's
+                    // Auth > URL Configuration > Redirect URLs (e.g. fishersofmen://** plus exp://** for Expo Go).
+                    const { error } = await supabase.auth.resetPasswordForEmail(email, {
+                        redirectTo: Linking.createURL("/reset-password"),
+                    });
+                    setSendingReset(false);
+                    if (error) toastError("Couldn't send the reset email, please try again.");
+                    else toastSuccess("Check your email for a reset link.");
+                }}
+            >
+                <Text style={[styles.navButtonText, { color: colorSet.accent1 }]}>Forgot Password?</Text>
+            </TouchableOpacity>
             <TouchableOpacity style={styles.forgotButton} onPress={() => router.replace("/email-signup")}>
                 <Text style={[styles.navButtonText, { color: colorSet.accent1 }]}>
                     Don't have an account? Create here

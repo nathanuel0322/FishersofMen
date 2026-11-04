@@ -1,59 +1,105 @@
-import { useContext, useEffect, useState } from "react";
+import { useCallback, useContext, useEffect, useMemo, useState } from "react";
+import { ActivityIndicator, RefreshControl, ScrollView, Text, TouchableOpacity, View } from "react-native";
+import { router, useFocusEffect } from "expo-router";
+import Ionicons from "@expo/vector-icons/Ionicons";
 import { supabase } from "../../supabase";
-import { ActivityIndicator, Text, TouchableOpacity, View } from "react-native";
 import { AuthContext } from "@/components/authentication/AuthProvider";
-import { formatDistanceToNow } from "date-fns";
-import Foundation from "@expo/vector-icons/Foundation";
-import FontAwesome from "@expo/vector-icons/FontAwesome";
-import { GlobalStyles } from "@/components/GlobalStyles";
+import { colorSet, GlobalStyles } from "@/components/GlobalStyles";
+import { toastError } from "@/components/GlobalFunctions";
+import PostCard from "@/components/feed/PostCard";
+import { POST_SELECT, Post, fetchLikedPostIds, setPostLiked } from "@/components/feed/posts";
 
-export interface Post {
-    id: number;
-    created_at: string;
-    user_id: string;
-    church_id: string;
-    title: string;
-    body: string;
-    comments: { id: number; post_id: string; user_id: string; content: string; created_at: string }[];
-    likes: number;
-}
+const PAGE_SIZE = 50;
+const FILTERS = ["New", "Top"] as const;
+type Filter = (typeof FILTERS)[number];
 
 export default function Feed() {
-    const { user } = useContext(AuthContext);
+    const { user, churches } = useContext(AuthContext);
     const [posts, setPosts] = useState<Post[]>([]);
-    const [filter, setFilter] = useState("New");
+    const [likedIds, setLikedIds] = useState<Set<number>>(new Set());
+    const [filter, setFilter] = useState<Filter>("New");
     const [loading, setLoading] = useState(true);
+    const [refreshing, setRefreshing] = useState(false);
+
+    const churchId = user?.church_id;
+    const userId = user?.id;
+    const church = churches.find((c) => String(c.id) === String(churchId));
+
+    const fetchPosts = useCallback(async () => {
+        if (!churchId || !userId) return;
+        // posts from the church the user is a part of (RLS also limits reads to members)
+        const query = supabase.from("posts").select(POST_SELECT).eq("church_id", churchId);
+        const { data, error } = await (filter === "Top"
+            ? query.order("likes", { ascending: false }).order("created_at", { ascending: false })
+            : query.order("created_at", { ascending: false })
+        ).limit(PAGE_SIZE);
+        if (error) {
+            console.error("Error fetching posts:", error);
+            toastError("Couldn't load posts.");
+            return;
+        }
+        const fetched = data as unknown as Post[];
+        setPosts(fetched);
+        setLikedIds(await fetchLikedPostIds(fetched.map((p) => p.id), userId));
+    }, [churchId, userId, filter]);
 
     useEffect(() => {
-        const fetchPosts = async () => {
-            // get posts from the church the user is a part of
-            const { data, error } = await supabase
-                .from("posts")
-                .select("*, users(imgurl,username)")
-                .eq("church_id", user?.church_id)
-                .order("created_at", { ascending: false })
-                .limit(10);
-            if (error) {
-                console.error("Error fetching posts:", error);
-                setLoading(false);
-                return;
-            }
-            console.log("posts data:", data);
-            const checked_posts_data = data as unknown as Post[];
-            setPosts(checked_posts_data);
+        if (!churchId) {
+            setPosts([]);
             setLoading(false);
-        };
-
-        fetchPosts();
-
-        supabase
-            .channel("room1")
-            .on("postgres_changes", { event: "*", schema: "public", table: "posts" }, async (payload) => {
-                console.log("Change received!", payload);
-                await fetchPosts();
-            })
+            return;
+        }
+        // refetch when this church's posts change (new posts, like counts); removed on unmount / change
+        const channel = supabase
+            .channel(`posts:${churchId}`)
+            .on(
+                "postgres_changes",
+                { event: "*", schema: "public", table: "posts", filter: `church_id=eq.${churchId}` },
+                () => fetchPosts()
+            )
             .subscribe();
-    }, []);
+
+        return () => {
+            supabase.removeChannel(channel);
+        };
+    }, [churchId, fetchPosts]);
+
+    // load on open and whenever the tab regains focus (e.g. back from a post with new comments)
+    useFocusEffect(
+        useCallback(() => {
+            if (!churchId) return;
+            fetchPosts().finally(() => setLoading(false));
+        }, [churchId, fetchPosts])
+    );
+
+    // hide posts from people the user has blocked
+    const visiblePosts = useMemo(
+        () => posts.filter((post) => !user?.blocked?.includes(post.user_id)),
+        [posts, user?.blocked]
+    );
+
+    const toggleLike = async (post: Post) => {
+        if (!userId) return;
+        const liked = likedIds.has(post.id);
+        const apply = (nowLiked: boolean) => {
+            setLikedIds((prev) => {
+                const next = new Set(prev);
+                if (nowLiked) next.add(post.id);
+                else next.delete(post.id);
+                return next;
+            });
+            setPosts((prev) =>
+                prev.map((p) => (p.id === post.id ? { ...p, likes: Math.max(0, (p.likes ?? 0) + (nowLiked ? 1 : -1)) } : p))
+            );
+        };
+        apply(!liked);
+        const error = await setPostLiked(post.id, userId, !liked);
+        if (error) {
+            console.error("Error updating like:", error);
+            apply(liked);
+            toastError("Couldn't update like, please try again.");
+        }
+    };
 
     if (loading)
         return (
@@ -62,80 +108,80 @@ export default function Feed() {
             </View>
         );
 
-    if (!user?.church_id)
+    if (!churchId)
         return (
-            <View style={GlobalStyles.container}>
-                <Text className="text-center px-6 text-white text-2xl">
-                    You are not part of a church. Please join a church to see the feed.
+            <View style={GlobalStyles.container} className="gap-6 px-8">
+                <Text className="text-center text-white text-2xl">
+                    Join a church to see its feed and post with its members.
                 </Text>
+                <TouchableOpacity
+                    className="rounded-2xl px-6 py-3"
+                    style={{ backgroundColor: colorSet.primary4 }}
+                    onPress={() => router.push("/(tabs)/maps")}
+                >
+                    <Text className="text-white text-lg font-semibold">Find a church</Text>
+                </TouchableOpacity>
             </View>
         );
 
     return (
-        <View className="w-full">
-            <View className="!flex-row justify-between !items-center gap-[1vw] my-[8vh]">
-                {["New", "Top"].map((tab, index) => (
-                    <TouchableOpacity
-                        key={index}
-                        className="px-3 rounded-full"
-                        onPress={() => setFilter(tab)}
-                        style={{
-                            backgroundColor: filter === tab ? "#1682FD" : "#EAEAEA",
+        <View className="flex-1 bg-primary1">
+            <ScrollView
+                className="w-full"
+                contentContainerClassName="px-4 pb-32 gap-4"
+                refreshControl={
+                    <RefreshControl
+                        refreshing={refreshing}
+                        tintColor="white"
+                        onRefresh={async () => {
+                            setRefreshing(true);
+                            await fetchPosts();
+                            setRefreshing(false);
                         }}
+                    />
+                }
+            >
+                <View className="flex-row justify-between items-center mt-6">
+                    <Text className="text-white text-2xl font-semibold flex-1" numberOfLines={1}>
+                        {church?.name ?? "Your church"}
+                    </Text>
+                    <TouchableOpacity
+                        className="flex-row items-center gap-1 rounded-full px-4 py-2"
+                        style={{ backgroundColor: colorSet.primary4 }}
+                        onPress={() => router.push("/post/new")}
                     >
-                        <Text style={{ color: filter === tab ? "white" : "#808080" }}>{tab}</Text>
+                        <Ionicons name="add" size={20} color="white" />
+                        <Text className="text-white font-semibold">Post</Text>
                     </TouchableOpacity>
-                ))}
-            </View>
-            <View className="gap-[5vh]">
-                {posts
-                    // if filter is New, sort by date in descending order (supabase returns "created_at" as timestamptz)
-                    // if filter is Top, sort by likes in descending order
-                    .sort((a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime())
-                    .map((post, index) => (
-                        <View
-                            key={index}
-                            className="flex flex-col gap-[1.5vh] customshadow p-6 !items-start rounded-md w-full"
+                </View>
+                <View className="flex-row gap-2 mb-2">
+                    {FILTERS.map((tab) => (
+                        <TouchableOpacity
+                            key={tab}
+                            className="px-4 py-1 rounded-full"
+                            onPress={() => setFilter(tab)}
+                            style={{ backgroundColor: filter === tab ? colorSet.blue6 : colorSet.neutral11 }}
                         >
-                            <View className="!flex-row justify-between w-full">
-                                <View className="gap-[1vw] !flex-row items-center forumicontext">
-                                    <img
-                                        // src={post.}
-                                        className="h-[8vh]"
-                                        alt="Profile"
-                                        // onError={(e) => {
-                                        //     e.target.onerror = null;
-                                        //     e.target.src = "https://cdn-icons-png.flaticon.com/512/64/64572.png";
-                                        // }}
-                                    />
-                                    <View className="flex flex-col !items-start">
-                                        {/* <Text>{post.user_name}</Text> */}
-                                        <Text className="text-xs" style={{ color: "#808080" }}>
-                                            {formatDistanceToNow(new Date(post.created_at), { addSuffix: true })}
-                                        </Text>
-                                    </View>
-                                </View>
-                                {/* <TouchableOpacity>
-                                    <BsThreeDotsVertical size={20} color={GlobalStyles.subtitle} />
-                                </TouchableOpacity> */}
-                            </View>
-                            <Text className="font-bold text-left">{post.title}</Text>
-                            <Text className="text-left">{post.body}</Text>
-                            <View className="!flex-row justify-between w-full carddiv !items-start">
-                                <View className="!flex-row gap-[1vw] forumicons">
-                                    <View className="!flex-row text-[#808080] justify-center gap-[0.25vw]">
-                                        <Foundation name="comment" size={30} color="#808080" />
-                                        <Text>{post.comments.length}</Text>
-                                    </View>
-                                    <View className="!flex-row text-[#808080] justify-center gap-[0.25vw]">
-                                        <FontAwesome name="thumbs-up" size={30} color="#808080" />
-                                        <Text>{post.likes}</Text>
-                                    </View>
-                                </View>
-                            </View>
-                        </View>
+                            <Text style={{ color: filter === tab ? "white" : "#808080" }}>{tab}</Text>
+                        </TouchableOpacity>
                     ))}
-            </View>
+                </View>
+                {visiblePosts.length === 0 ? (
+                    <Text className="text-secondary6 text-center text-base mt-10">
+                        No posts yet. Be the first to share something!
+                    </Text>
+                ) : (
+                    visiblePosts.map((post) => (
+                        <PostCard
+                            key={post.id}
+                            post={post}
+                            liked={likedIds.has(post.id)}
+                            onToggleLike={() => toggleLike(post)}
+                            onPress={() => router.push({ pathname: "/post/[postId]", params: { postId: post.id } })}
+                        />
+                    ))
+                )}
+            </ScrollView>
         </View>
     );
 }

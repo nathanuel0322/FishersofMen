@@ -9,3 +9,6 @@ declare module "*.png" {
     const value: string;
     export default value;
 }
+
+// Side-effect stylesheet imports (e.g. global.css for NativeWind)
+declare module "*.css";
