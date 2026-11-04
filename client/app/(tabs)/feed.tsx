@@ -1,6 +1,6 @@
 import { useContext, useEffect, useState } from "react";
 import { supabase } from "../../supabase";
-import { ActivityIndicator, Text, TouchableOpacity, View } from "react-native";
+import { ActivityIndicator, Image, Text, TouchableOpacity, View } from "react-native";
 import { AuthContext } from "@/components/authentication/AuthProvider";
 import { formatDistanceToNow } from "date-fns";
 import Foundation from "@expo/vector-icons/Foundation";
@@ -14,8 +14,11 @@ export interface Post {
     church_id: string;
     title: string;
     body: string;
-    comments: { id: number; post_id: string; user_id: string; content: string; created_at: string }[];
+    // not selected by the feed query yet, so this may be missing
+    comments?: { id: number; post_id: string; user_id: string; content: string; created_at: string }[];
     likes: number;
+    // joined from the users table by the select below
+    users: { imgurl: string | null; username: string | null } | null;
 }
 
 export default function Feed() {
@@ -99,17 +102,17 @@ export default function Feed() {
                         >
                             <View className="!flex-row justify-between w-full">
                                 <View className="gap-[1vw] !flex-row items-center forumicontext">
-                                    <img
-                                        // src={post.}
-                                        className="h-[8vh]"
-                                        alt="Profile"
-                                        // onError={(e) => {
-                                        //     e.target.onerror = null;
-                                        //     e.target.src = "https://cdn-icons-png.flaticon.com/512/64/64572.png";
-                                        // }}
+                                    <Image
+                                        source={
+                                            post.users?.imgurl
+                                                ? { uri: post.users.imgurl }
+                                                : require("../../assets/images/blankpfp.png")
+                                        }
+                                        className="h-[8vh] w-[8vh] rounded-full"
+                                        accessibilityLabel="Profile picture"
                                     />
                                     <View className="flex flex-col !items-start">
-                                        {/* <Text>{post.user_name}</Text> */}
+                                        {post.users?.username && <Text>{post.users.username}</Text>}
                                         <Text className="text-xs" style={{ color: "#808080" }}>
                                             {formatDistanceToNow(new Date(post.created_at), { addSuffix: true })}
                                         </Text>
@@ -125,7 +128,7 @@ export default function Feed() {
                                 <View className="!flex-row gap-[1vw] forumicons">
                                     <View className="!flex-row text-[#808080] justify-center gap-[0.25vw]">
                                         <Foundation name="comment" size={30} color="#808080" />
-                                        <Text>{post.comments.length}</Text>
+                                        <Text>{post.comments?.length ?? 0}</Text>
                                     </View>
                                     <View className="!flex-row text-[#808080] justify-center gap-[0.25vw]">
                                         <FontAwesome name="thumbs-up" size={30} color="#808080" />

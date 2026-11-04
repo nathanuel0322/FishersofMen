@@ -1,4 +1,5 @@
 import { useContext, useState } from "react";
+import { AuthContext } from "@/components/authentication/AuthProvider";
 import { Text, TouchableOpacity, Image, StyleSheet, KeyboardAvoidingView, Platform } from "react-native";
 import { router } from "expo-router";
 import FormInput from "@/components/FormInput";
@@ -12,6 +13,8 @@ const SignupScreen = () => {
     const [username, setUsername] = useState("");
     const [password, setPassword] = useState("");
     const [confirmPassword, setConfirmPassword] = useState("");
+    const [submitting, setSubmitting] = useState(false);
+    const { setUser } = useContext(AuthContext);
 
     return (
         <KeyboardAvoidingView
@@ -39,11 +42,13 @@ const SignupScreen = () => {
                 autoCorrect={false}
             />
             <FormInput
-                labelValue={username}
-                onChangeText={(userName: string) => setUsername(userName)}
-                placeholderText="Username"
-                iconType="user"
-                secureTextEntry={false}
+                labelValue={password}
+                onChangeText={(userPassword: string) => setPassword(userPassword)}
+                placeholderText="Password"
+                iconType="lock"
+                secureTextEntry={true}
+                autoCapitalize="none"
+                autoCorrect={false}
             />
 
             <FormInput
@@ -56,25 +61,52 @@ const SignupScreen = () => {
             <FormButton
                 buttonTitle="Sign Up"
                 onPress={async () => {
-                    if (email !== "" && username !== "" && password !== "" && confirmPassword !== "") {
-                        if (password === confirmPassword) {
-                            const res = await supabase.auth.signUp({
-                                email,
-                                password,
-                                options: { data: { email, username } },
-                            });
-                            if (res.error) toastError(res.error.message);
-                            else {
-                                // also save to users table in database
-                                const { error } = await supabase.from("users").insert({ email, username });
-                                if (error) toastError(error.message);
-                                else toastSuccess("Account created successfully!");
-                            }
-                        } else {
-                            toastError("Passwords don't match!");
-                        }
-                    } else {
+                    if (submitting) return;
+                    if (!email || !username || !password || !confirmPassword) {
                         toastError("Please fill in all fields!");
+                        return;
+                    }
+                    if (password !== confirmPassword) {
+                        toastError("Passwords don't match!");
+                        return;
+                    }
+                    setSubmitting(true);
+                    try {
+                        const { data, error } = await supabase.auth.signUp({
+                            email,
+                            password,
+                            options: { data: { email, username } },
+                        });
+                        if (error) {
+                            toastError(error.message);
+                            return;
+                        }
+                        if (!data.user) {
+                            toastError("Something went wrong creating your account, please try again.");
+                            return;
+                        }
+                        if (!data.session) {
+                            // Email confirmation is on: there's no session yet, so the profile row can't be
+                            // written from the client. It needs to be created server-side (e.g. a trigger on auth.users).
+                            toastSuccess("Check your email to confirm your account.");
+                            router.replace("/email-login");
+                            return;
+                        }
+                        // Profile row must use the auth user's id: AuthProvider looks users up by id.
+                        const { data: profile, error: insertError } = await supabase
+                            .from("users")
+                            .insert({ id: data.user.id, email, username })
+                            .select()
+                            .single();
+                        if (insertError) {
+                            toastError(insertError.message);
+                            return;
+                        }
+                        // The auth listener already ran before this row existed, so merge it in now.
+                        setUser((prev) => (prev ? { ...prev, ...profile } : prev));
+                        toastSuccess("Account created successfully!");
+                    } finally {
+                        setSubmitting(false);
                     }
                 }}
             />

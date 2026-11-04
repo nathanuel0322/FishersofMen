@@ -78,16 +78,14 @@ export const uploadFileToBackblaze = async (
 // Convert the image data from Base64 -> Uint8Array
 const binaryImage = base64ToUint8Array(base64);
 
-        let body: Uint8Array | Blob;
+        // fetch accepts raw bytes on every platform. On native, React Native base64-encodes them for the
+        // network layer. Don't wrap them in a Blob: RN's Blob throws on ArrayBuffer/typed-array parts.
+        const body = binaryImage as unknown as BodyInit;
 
-        if (Platform.OS === "web") {
-            body = binaryImage;
-        } else {
-            body = new Blob([binaryImage.buffer], { type: "image/jpeg" });
-        }
-
-        // Get the SHA-1 digest of the binary image data
-        const digest = Rusha.createHash().update(binaryImage).digest("hex");
+        // Get the SHA-1 digest of the binary image data (Rusha accepts typed arrays at runtime)
+        const digest = Rusha.createHash()
+            .update(binaryImage as unknown as ArrayBuffer)
+            .digest("hex");
 
         const {
             data: { user },
