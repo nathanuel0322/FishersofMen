@@ -18,14 +18,18 @@ trap 'pgctl "-D $work/data -m fast stop" >/dev/null; rm -rf "$work"' EXIT
 
 psql_db() { psql -h "$work" -p 54329 -U postgres -X -q -v ON_ERROR_STOP=1 "$@"; }
 for church_id_type in bigint text; do
-    echo "== church_id stored as $church_id_type"
-    db="t_$church_id_type"
-    psql_db -d postgres -c "create database $db"
-    sed "s/CHURCH_ID_TYPE/$church_id_type/" "$here/stub.sql" | psql_db -d "$db" >/dev/null
-    # apply every migration twice to check they're re-runnable
-    for pass in 1 2; do
-        for m in "$migrations"/*.sql; do psql_db -d "$db" -f "$m" >/dev/null 2>"$work/err" || { cat "$work/err"; exit 1; }; done
+    # each *_test.sql file gets its own fresh database
+    for test in "$here"/*_test.sql; do
+        name="$(basename "$test" .sql)"
+        echo "== $name, church_id stored as $church_id_type"
+        db="t_${name}_$church_id_type"
+        psql_db -d postgres -c "create database $db"
+        sed "s/CHURCH_ID_TYPE/$church_id_type/" "$here/stub.sql" | psql_db -d "$db" >/dev/null
+        # apply every migration twice to check they're re-runnable
+        for pass in 1 2; do
+            for m in "$migrations"/*.sql; do psql_db -d "$db" -f "$m" >/dev/null 2>"$work/err" || { cat "$work/err"; exit 1; }; done
+        done
+        psql_db -d "$db" -f "$test" 2>&1 | grep -E '^(psql:.*)?(NOTICE|ERROR)' | sed -E 's/^psql:[^ ]+ //; s/NOTICE:  //'
     done
-    psql_db -d "$db" -f "$here/rules_test.sql" 2>&1 | grep -E '^(psql:.*)?(NOTICE|ERROR)' | sed -E 's/^psql:[^ ]+ //; s/NOTICE:  //'
 done
 echo "ALL TESTS PASSED"

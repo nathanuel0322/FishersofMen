@@ -2,7 +2,8 @@
 
 A mobile app for finding churches nearby and connecting with their communities: a map of churches,
 church pages, joining a church, a church feed with posts, comments and likes, following people (with
-private accounts), blocking and reporting, and admin tools for churches.
+private accounts), friends (mutual requests, friends lists, people you may know), blocking and
+reporting, and admin tools for churches.
 
 - `client/`: the Expo (React Native) app, using expo-router, NativeWind and Supabase
 - `supabase/migrations/`: database tables, row level security and RPCs the app depends on
@@ -23,6 +24,46 @@ private accounts), blocking and reporting, and admin tools for churches.
    ```
    The app uses native modules (maps), so use a development build (`npm run dev:build:ios` /
    `npm run dev:build:android`) rather than Expo Go where they differ.
+
+### Friends
+
+Friends sit alongside follows rather than replacing them. Following stays one-way; friends are
+mutual (one person sends a request, the other accepts, declines, or the sender cancels). Either side
+can unfriend. Rules, all enforced in the database by `20261106120000_friends.sql`:
+
+- Friendship rows are readable only by the two people in them, and clients can't write the table:
+  every change goes through an RPC (`send_friend_request`, `accept_friend_request`,
+  `decline_friend_request`, `cancel_friend_request`, `remove_friend`). No self-friending, and one row
+  per pair, whichever way round it was sent. Sending a request to someone who already sent you one
+  makes you friends.
+- A friend can see a private account's bio, church and friends, the same as an accepted follower.
+- Friends lists (`get_friends`) are only returned for accounts you're allowed to view, and leave out
+  private accounts you can't view, so a public friend's list doesn't expose a private user's friends.
+- People you may know (`get_people_you_may_know`) suggests friends of your friends and members of
+  your church, ordered by mutual friends. It only suggests accounts you're allowed to view, so a
+  private account's church or friendships are never revealed through it.
+- Blocking deletes any friendship or pending request between the two people, both ways, and neither
+  can send a new one until unblocked. Blocked people are left out of friends lists, requests and
+  suggestions. This runs from a trigger on `users.blocked`, so it applies however the block is made.
+
+In the app: the Friends button and request badge on your profile tab, Add friend / Accept / Unfriend
+on other profiles, `/friends/<id>` for a friends list, `/friend-requests`, and suggestions on the
+Find People screen when the search box is empty.
+
+#### Applying it by hand
+
+Nothing has been applied to the live project. To turn it on:
+
+1. In the Supabase dashboard's SQL Editor, paste and run
+   `supabase/migrations/20261106120000_friends.sql` (or `supabase db push`). It needs the two
+   earlier migrations already applied and aborts with a message if they aren't. It creates
+   `public.friendships`, its policies, the RPCs and two triggers, and replaces `get_profile()` with a
+   version that also returns `friend_status`, `friends_count`, `mutual_friends_count` and
+   `friend_requests_count`. It's safe to re-run.
+2. If you ever re-run `20261104120000_social_features.sql`, re-run the friends migration after it,
+   since the older file defines the previous `get_profile()`.
+3. Ship a new app build. Older builds keep working: they ignore the new `get_profile()` fields. The
+   new build needs the migration applied first, or the friends screens show errors.
 
 ### Church admins
 
@@ -49,7 +90,8 @@ supabase/tests/run.sh
 keep it even though the app code doesn't import it.
 
 `run.sh` applies the migrations to a throwaway local Postgres (16+) twice and checks the access rules
-as signed-in users.
+as signed-in users. Each `*_test.sql` file (`rules_test.sql`, `friends_test.sql`) gets its own fresh
+database.
 
 ## Releasing
 

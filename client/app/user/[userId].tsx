@@ -11,6 +11,13 @@ import { toastError, toastSuccess } from "@/components/GlobalFunctions";
 import { Profile, fetchProfile } from "@/components/profile/profiles";
 import { supabase } from "@/supabase";
 import { useReport } from "@/components/ReportModal";
+import {
+    acceptFriendRequest,
+    cancelFriendRequest,
+    declineFriendRequest,
+    removeFriend,
+    sendFriendRequest,
+} from "@/components/profile/friends";
 
 export default function UserProfile() {
     const { userId } = useLocalSearchParams<{ userId: string }>();
@@ -19,6 +26,7 @@ export default function UserProfile() {
     const [loading, setLoading] = useState(true);
     const [failed, setFailed] = useState(false);
     const [busy, setBusy] = useState(false);
+    const [friendBusy, setFriendBusy] = useState(false);
     const { openReport, reportModal } = useReport();
 
     const isMe = userId === user?.id;
@@ -80,11 +88,59 @@ export default function UserProfile() {
         else follow();
     };
 
+    const runFriendAction = async (action: () => Promise<unknown>, failure: string) => {
+        setFriendBusy(true);
+        try {
+            await action();
+        } catch (e) {
+            toastError((e as { message?: string })?.message || failure);
+        }
+        await load();
+        setFriendBusy(false);
+    };
+
+    const name = profile?.username ?? "this user";
+
+    const onFriendPress = () => {
+        if (!profile) return;
+        switch (profile.friend_status) {
+            case "friends":
+                Alert.alert(`Remove ${name} as a friend?`, undefined, [
+                    { text: "Cancel", style: "cancel" },
+                    {
+                        text: "Unfriend",
+                        style: "destructive",
+                        onPress: () => runFriendAction(() => removeFriend(profile.id), "Couldn't unfriend, please try again."),
+                    },
+                ]);
+                break;
+            case "request_sent":
+                Alert.alert("Cancel friend request?", undefined, [
+                    { text: "Keep", style: "cancel" },
+                    {
+                        text: "Cancel request",
+                        style: "destructive",
+                        onPress: () =>
+                            runFriendAction(() => cancelFriendRequest(profile.id), "Couldn't cancel, please try again."),
+                    },
+                ]);
+                break;
+            case "request_received":
+                runFriendAction(() => acceptFriendRequest(profile.id), "Couldn't accept, please try again.");
+                break;
+            default:
+                runFriendAction(async () => {
+                    const status = await sendFriendRequest(profile.id);
+                    toastSuccess(status === "friends" ? "You're now friends." : "Friend request sent.");
+                }, "Couldn't send the request, please try again.");
+        }
+    };
+
     const confirmBlock = () => {
         if (!profile) return;
         Alert.alert(
             `Block ${profile.username ?? "this user"}?`,
-            "They won't be able to see your profile or follow you, and you won't see their posts. You can unblock them in Settings > Privacy.",
+            "They won't be able to see your profile, follow you or add you as a friend, and you won't see their posts. Any friendship between you is removed. You can unblock them in Settings > Privacy.",
             [
                 { text: "Cancel", style: "cancel" },
                 {
@@ -127,6 +183,15 @@ export default function UserProfile() {
 
     const followLabel =
         profile.follow_status === "accepted" ? "Following" : profile.follow_status === "pending" ? "Requested" : "Follow";
+    const friendLabel =
+        profile.friend_status === "friends"
+            ? "Friends"
+            : profile.friend_status === "request_sent"
+              ? "Request sent"
+              : profile.friend_status === "request_received"
+                ? "Accept request"
+                : "Add friend";
+    const friendsCount = profile.friends_count;
 
     return (
         <View className="flex-1 bg-primary1">
@@ -161,22 +226,77 @@ export default function UserProfile() {
                     <View className="flex-row gap-10">
                         <Stat value={profile.followers_count} label="Followers" />
                         <Stat value={profile.following_count} label="Following" />
-                    </View>
-                    <TouchableOpacity
-                        className="rounded-xl px-8 py-2 min-w-[140px] items-center"
-                        style={{
-                            backgroundColor: profile.follow_status ? colorSet.neutral11 : colorSet.primary4,
-                            opacity: busy ? 0.6 : 1,
-                        }}
-                        onPress={onFollowPress}
-                        disabled={busy}
-                    >
-                        {busy ? (
-                            <ActivityIndicator color="white" />
-                        ) : (
-                            <Text className="text-white text-base font-semibold">{followLabel}</Text>
+                        {friendsCount !== null && (
+                            <TouchableOpacity
+                                onPress={() =>
+                                    router.push({ pathname: "/friends/[userId]", params: { userId: profile.id } })
+                                }
+                                accessibilityLabel="Friends"
+                            >
+                                <Stat value={friendsCount} label="Friends" />
+                            </TouchableOpacity>
                         )}
-                    </TouchableOpacity>
+                    </View>
+                    {!!profile.mutual_friends_count && (
+                        <Text className="text-secondary6 text-sm">
+                            {profile.mutual_friends_count} mutual friend{profile.mutual_friends_count === 1 ? "" : "s"}
+                        </Text>
+                    )}
+                    <View className="flex-row gap-3">
+                        <TouchableOpacity
+                            className="rounded-xl px-6 py-2 min-w-[130px] items-center"
+                            style={{
+                                backgroundColor: profile.follow_status ? colorSet.neutral11 : colorSet.primary4,
+                                opacity: busy ? 0.6 : 1,
+                            }}
+                            onPress={onFollowPress}
+                            disabled={busy}
+                        >
+                            {busy ? (
+                                <ActivityIndicator color="white" />
+                            ) : (
+                                <Text className="text-white text-base font-semibold">{followLabel}</Text>
+                            )}
+                        </TouchableOpacity>
+                        <TouchableOpacity
+                            className="rounded-xl px-6 py-2 min-w-[130px] items-center flex-row justify-center gap-2"
+                            style={{
+                                backgroundColor:
+                                    profile.friend_status === "friends" || profile.friend_status === "request_sent"
+                                        ? colorSet.neutral11
+                                        : colorSet.primary4,
+                                opacity: friendBusy ? 0.6 : 1,
+                            }}
+                            onPress={onFriendPress}
+                            disabled={friendBusy}
+                            accessibilityLabel={friendLabel}
+                        >
+                            {friendBusy ? (
+                                <ActivityIndicator color="white" />
+                            ) : (
+                                <>
+                                    <Ionicons
+                                        name={profile.friend_status === "friends" ? "people" : "person-add-outline"}
+                                        size={16}
+                                        color="white"
+                                    />
+                                    <Text className="text-white text-base font-semibold">{friendLabel}</Text>
+                                </>
+                            )}
+                        </TouchableOpacity>
+                    </View>
+                    {profile.friend_status === "request_received" && !friendBusy && (
+                        <TouchableOpacity
+                            onPress={() =>
+                                runFriendAction(
+                                    () => declineFriendRequest(profile.id),
+                                    "Couldn't decline, please try again."
+                                )
+                            }
+                        >
+                            <Text className="text-secondary6 underline">Decline friend request</Text>
+                        </TouchableOpacity>
+                    )}
                     {profile.can_view ? (
                         <View className="w-full gap-4 mt-2">
                             {profile.bio ? <Text className="text-white text-center text-base">{profile.bio}</Text> : null}
@@ -200,7 +320,8 @@ export default function UserProfile() {
                             <Ionicons name="lock-closed-outline" size={32} color={colorSet.secondary6} />
                             <Text className="text-white text-lg">This account is private</Text>
                             <Text className="text-secondary6 text-center">
-                                Follow this account to see their bio and church.
+                                Follow or add this account as a friend to see their bio, church and friends once
+                                they accept.
                             </Text>
                         </View>
                     )}

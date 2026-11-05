@@ -89,6 +89,8 @@ function Routes() {
                 <Stack.Screen name="user/[userId]" options={{ headerShown: false }} />
                 <Stack.Screen name="people" options={{ headerShown: false }} />
                 <Stack.Screen name="follow-requests" options={{ headerShown: false }} />
+                <Stack.Screen name="friend-requests" options={{ headerShown: false }} />
+                <Stack.Screen name="friends/[userId]" options={{ headerShown: false }} />
                 <Stack.Screen name="church-admin/[churchId]" options={{ headerShown: false }} />
             </Stack.Protected>
             <Stack.Protected guard={!session}>

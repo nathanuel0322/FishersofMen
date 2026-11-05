@@ -32,7 +32,13 @@ export default function ProfileMain() {
     const [pfp, setPFP] = useState(user?.imgurl ? user?.imgurl : null);
     const { height, width } = useWindowDimensions();
     const navigation = useNavigation();
-    const [stats, setStats] = useState<{ followers: number; following: number; pending: number } | null>(null);
+    const [stats, setStats] = useState<{
+        followers: number;
+        following: number;
+        pending: number;
+        friends: number;
+        friendRequests: number;
+    } | null>(null);
 
     const bottomSheetRef = useRef<BottomSheet>(null);
     const snapPoints = useMemo(() => [0.1, "20%"], []);
@@ -80,7 +86,7 @@ export default function ProfileMain() {
         }, [width])
     );
 
-    // follower counts and pending requests come from the follows table (refreshed whenever the tab is shown)
+    // follower/friend counts and pending requests come from get_profile (refreshed whenever the tab is shown)
     useFocusEffect(
         useCallback(() => {
             if (!user?.id) return;
@@ -91,6 +97,8 @@ export default function ProfileMain() {
                             followers: profile.followers_count,
                             following: profile.following_count,
                             pending: profile.pending_requests_count ?? 0,
+                            friends: profile.friends_count ?? 0,
+                            friendRequests: profile.friend_requests_count ?? 0,
                         });
                 })
                 .catch(() => {});
@@ -275,6 +283,32 @@ export default function ProfileMain() {
                             Edit Profile
                         </Text>
                     </TouchableOpacity>
+                    <View className="mt-3 flex-row gap-3">
+                        <TouchableOpacity
+                            className="rounded-xl px-4 py-2 flex-row items-center gap-2"
+                            style={{ backgroundColor: colorSet.neutral11 }}
+                            onPress={() =>
+                                user && router.push({ pathname: "/friends/[userId]", params: { userId: user.id } })
+                            }
+                        >
+                            <Ionicons name="people" size={16} color="white" />
+                            <Text className="text-white">
+                                {stats?.friends ?? 0} friend{stats?.friends === 1 ? "" : "s"}
+                            </Text>
+                        </TouchableOpacity>
+                        {stats && stats.friendRequests > 0 && (
+                            <TouchableOpacity
+                                className="rounded-xl px-4 py-2 flex-row items-center gap-2"
+                                style={{ backgroundColor: colorSet.primary4 }}
+                                onPress={() => router.push("/friend-requests")}
+                            >
+                                <Ionicons name="person-add" size={16} color="white" />
+                                <Text className="text-white">
+                                    {stats.friendRequests} friend request{stats.friendRequests === 1 ? "" : "s"}
+                                </Text>
+                            </TouchableOpacity>
+                        )}
+                    </View>
                     {stats && stats.pending > 0 && (
                         <TouchableOpacity
                             className="mt-3 rounded-xl px-4 py-2 flex-row items-center gap-2"

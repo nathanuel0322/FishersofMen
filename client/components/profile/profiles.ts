@@ -1,7 +1,9 @@
 import { supabase } from "@/supabase";
+import { FriendStatus } from "@/components/profile/friends";
 
-// Shape returned by the get_profile RPC (supabase/migrations/20261104120000_social_features.sql).
-// bio and church are only filled in when can_view is true (own profile, public account, or accepted follower).
+// Shape returned by the get_profile RPC (supabase/migrations/20261106120000_friends.sql).
+// bio, church and the friend counts are only filled in when can_view is true (own profile, public
+// account, accepted follower, or friend).
 export interface Profile {
     id: string;
     username: string | null;
@@ -10,10 +12,16 @@ export interface Profile {
     coverurl: string | null;
     private: boolean;
     follow_status: "pending" | "accepted" | null;
+    // the caller's friendship with this user; null on your own profile
+    friend_status: FriendStatus | null;
     can_view: boolean;
     followers_count: number;
     following_count: number;
     pending_requests_count: number | null;
+    // only on your own profile
+    friend_requests_count: number | null;
+    friends_count: number | null;
+    mutual_friends_count: number | null;
     bio: string | null;
     church: { id: number; name: string } | null;
 }
