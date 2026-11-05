@@ -65,6 +65,18 @@ Nothing has been applied to the live project. To turn it on:
 3. Ship a new app build. Older builds keep working: they ignore the new `get_profile()` fields. The
    new build needs the migration applied first, or the friends screens show errors.
 
+### Follow privacy
+
+`20261107120000_private_follows.sql` makes follow rows readable only by the two people in them.
+Before it, any signed-in user could query `follows` directly and see who a private account follows,
+who follows it and its pending requests. Follower and following counts are still shown on every
+profile (they come from `get_profile()`), and the app only ever reads its own rows, so no app change
+or new build is needed.
+
+To apply by hand: run the file in the SQL Editor (or `supabase db push`) after the friends
+migration. It's safe to re-run. If you ever re-run `20261104120000_social_features.sql`, re-run
+this file afterwards, since the older file recreates the open policy.
+
 ### Church admins
 
 Make someone the admin of a church by adding a row to `church_admins` (church id + user id) in the
@@ -90,8 +102,8 @@ supabase/tests/run.sh
 keep it even though the app code doesn't import it.
 
 `run.sh` applies the migrations to a throwaway local Postgres (16+) twice and checks the access rules
-as signed-in users. Each `*_test.sql` file (`rules_test.sql`, `friends_test.sql`) gets its own fresh
-database.
+as signed-in users. Each `*_test.sql` file (`rules_test.sql`, `friends_test.sql`, `follows_privacy_test.sql`)
+gets its own fresh database.
 
 ## Releasing
 
