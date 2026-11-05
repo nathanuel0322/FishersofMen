@@ -1,6 +1,5 @@
 import { supabase } from "../supabase";
 import { Platform } from "react-native";
-import Rusha from "rusha";
 import Toast from "react-native-toast-message";
 import { NavigationProp, NavigationState } from "@react-navigation/native";
 import { colorSet } from "./GlobalStyles";
@@ -59,19 +58,12 @@ function base64ToUint8Array(base64: string) {
   return bytes;
 }
 
-// Upload server in server/ (deployed on Render). It checks the Supabase session token on every request.
+// Upload server in server/ (deployed on Render). It checks the user's session, uploads the photo to
+// Backblaze B2 under the user's own file name and removes the photo it replaces.
 const UPLOAD_SERVER_URL = "https://fishers-of-men.onrender.com";
+const B2_DOWNLOAD_URL = "https://f004.backblazeb2.com/file/fishersofmen";
 
-// const uploadUrl = await uploadFileToBackblaze(
-//     base64String,
-//     folder,
-//     folder === "profilepic" ? user.imgurl : user.coverurl
-// );
-export const uploadFileToBackblaze = async (
-    result: ImagePicker.ImagePickerResult,
-    location: string,
-    replace: boolean
-) => {
+export const uploadFileToBackblaze = async (result: ImagePicker.ImagePickerResult, location: "profilepic" | "headers") => {
     try {
         // Convert the image data from Base64 to binary
         const base64 = result.assets![0].base64 as string;
@@ -81,83 +73,26 @@ export const uploadFileToBackblaze = async (
         // network layer. Don't wrap them in a Blob: RN's Blob throws on ArrayBuffer/typed-array parts.
         const body = binaryImage as unknown as BodyInit;
 
-        // Get the SHA-1 digest of the binary image data (Rusha accepts typed arrays at runtime)
-        const digest = Rusha.createHash()
-            .update(binaryImage as unknown as ArrayBuffer)
-            .digest("hex");
-
-        const {
-            data: { user },
-        } = await supabase.auth.getUser();
-        if (!user) {
-            console.error("User not authenticated");
-            throw new Error("User not authenticated");
-        }
-
         const {
             data: { session },
         } = await supabase.auth.getSession();
         if (!session) {
-            console.error("No session");
+            console.error("User not authenticated");
             throw new Error("User not authenticated");
         }
-        const authHeader = { Authorization: `Bearer ${session.access_token}` };
 
-        const detailsResponse = await fetch(`${UPLOAD_SERVER_URL}/uploaddetails`, { headers: authHeader });
-        if (!detailsResponse.ok) {
-            console.error("Failed to get upload details:", detailsResponse.status);
-            throw new Error("Failed to get upload details");
-        }
-
-        const fileName =
-            location +
-            "/" +
-            (location === "headers" ? "header" + user.id + ".jpeg" : "profile" + user.id + ".jpeg");
-        const details = await detailsResponse.json();
-
-        if (replace) {
-            // get fileid
-            const listData = await fetch(
-                `${UPLOAD_SERVER_URL}/listfilenames?fileName=${encodeURIComponent(fileName)}`,
-                { headers: authHeader }
-            );
-            if (!listData.ok) {
-                console.error("Failed to get file id:", listData.status);
-                throw new Error("Failed to get file id");
-            }
-
-            const listDataJson = await listData.json();
-            const existingFileId = listDataJson.files?.[0]?.fileId;
-
-            // delete the old file, if it's still there
-            if (existingFileId) {
-                const deleteResponse = await fetch(`${UPLOAD_SERVER_URL}/deletefile`, {
-                    method: "POST",
-                    headers: { ...authHeader, "Content-Type": "application/json" },
-                    body: JSON.stringify({ fileName, fileId: existingFileId }),
-                });
-                if (!deleteResponse.ok) {
-                    console.error("Failed to delete file:", deleteResponse.status);
-                    throw new Error("Failed to delete file");
-                }
-            }
-        }
-
-        const uploadResponse = await fetch(details.uploadUrl, {
+        const uploadResponse = await fetch(`${UPLOAD_SERVER_URL}/upload?location=${location}`, {
             method: "POST",
             headers: {
-                Authorization: details.uploadAuthorizationToken,
-                "X-Bz-File-Name": fileName,
-                "Content-Type": "image/jpeg",
-                "Content-Length": binaryImage.length.toString(),
-                "X-Bz-Content-Sha1": digest,
+                Authorization: `Bearer ${session.access_token}`,
+                "Content-Type": "application/octet-stream",
             },
             body,
         });
 
         if (uploadResponse.ok) {
             const data = await uploadResponse.json();
-            const filelink = `https://f004.backblazeb2.com/file/fishersofmen/${data.fileName}`;
+            const filelink = `${B2_DOWNLOAD_URL}/${data.fileName}`;
 
             // Add cache-busting query parameter
             const cacheBustedFilelink = `${filelink}?v=${Date.now()}`;
@@ -165,7 +100,7 @@ export const uploadFileToBackblaze = async (
             try {
                 const updateObject =
                     location === "headers" ? { coverurl: cacheBustedFilelink } : { imgurl: cacheBustedFilelink };
-                const { error } = await supabase.from("users").update(updateObject).eq("id", user.id);
+                const { error } = await supabase.from("users").update(updateObject).eq("id", session.user.id);
                 if (error) {
                     console.error("Error inserting file into database:", error);
                     throw new Error("Error inserting file into database");

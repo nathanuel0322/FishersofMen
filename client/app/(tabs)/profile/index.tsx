@@ -37,22 +37,20 @@ export default function ProfileMain() {
     const bottomSheetRef = useRef<BottomSheet>(null);
     const snapPoints = useMemo(() => [0.1, "20%"], []);
 
-    const pickImage = async (folder: string) => {
+    const pickImage = async (folder: "profilepic" | "headers") => {
         let result = await ImagePicker.launchImageLibraryAsync({ quality: 0.5, base64: true });
         if (!result.canceled) {
             handleImagePicked(result, folder);
         }
     };
 
-    const handleImagePicked = async (result: ImagePicker.ImagePickerResult, folder: string) => {
+    const handleImagePicked = async (result: ImagePicker.ImagePickerResult, folder: "profilepic" | "headers") => {
         if (!user) return;
         try {
             if (folder === "headers") setUploadingCover(true);
             else setUploadingPFP(true);
 
-            const existingUrl = folder === "profilepic" ? user.imgurl : user.coverurl;
-
-            const uploadUrl = await uploadFileToBackblaze(result, folder, !!existingUrl);
+            const uploadUrl = await uploadFileToBackblaze(result, folder);
             // uploadFileToBackblaze returns null on failure: keep the current image and tell the user
             if (!uploadUrl) {
                 toastError("Upload failed, please try again.");

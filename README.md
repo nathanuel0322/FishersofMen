@@ -63,9 +63,12 @@ privacy policy and terms from `docs/`, and set their URLs in the environment.
 
 ## Upload server
 
-`server/` is a small Express app that the client calls (`client/components/GlobalFunctions.ts`) to get a
-Backblaze B2 upload URL and token, and to find and delete a user's previous photo before uploading a new
-one. It runs on Render at `https://fishers-of-men.onrender.com`.
+`server/` is a small Express app that stores profile and header photos in Backblaze B2. The client
+(`client/components/GlobalFunctions.ts`) sends the photo to `POST /upload` with the user's Supabase access
+token, and the server checks the session and that the file is a JPEG, PNG or WebP image under 10 MB. It
+uploads the photo as `profilepic/profile<user id>.jpeg` or `headers/header<user id>.jpeg` and deletes the
+versions it replaces, so a user can only ever write their own two photos and the app never holds a B2
+token. It runs on Render at `https://fishers-of-men.onrender.com`.
 
 Render settings: root directory `server`, build command `npm install`, start command `npm start`, and
 the variables from `server/.env.example` in the service's environment. To run it locally:
@@ -74,10 +77,10 @@ the variables from `server/.env.example` in the service's environment. To run it
 cd server && cp .env.example .env && npm install && npm run dev
 ```
 
-Every request carries the user's Supabase access token, and a user can only list or delete their own
-photos (`profilepic/profile<user id>.jpeg` and `headers/header<user id>.jpeg`). While `REQUIRE_AUTH` is off,
-requests without a token are still served so app builds from before tokens were sent keep working. Once
-those builds have been replaced, set `REQUIRE_AUTH=true` on Render to refuse them.
+App builds from before `/upload` call `/uploaddetails`, `/listfilenames` and `/deletefile` instead. Those
+can't be tied to a user (`/uploaddetails` hands out a bucket-wide upload token), so once those builds are
+no longer in use, set `DISABLE_LEGACY_ENDPOINTS=true` on Render to turn them off.
 
 It gets B2 authorization from the latest run of a cron-job.org job (4833053) that calls
-`b2_authorize_account` on a schedule, so if uploads start failing, check that job first.
+`b2_authorize_account` on a schedule, and falls back to authorizing directly with `AUTH_HEADER_VALUE` when
+that's unavailable or the token has expired. If uploads start failing, check both.
