@@ -3,7 +3,7 @@
 A mobile app for finding churches nearby and connecting with their communities: a map of churches,
 church pages, joining a church, a church feed with posts, comments and likes, following people (with
 private accounts), friends (mutual requests, friends lists, people you may know), blocking and
-reporting, and admin tools for churches.
+reporting, and an admin area for the people who run each church (profile, members, bans, reports).
 
 - `client/`: the Expo (React Native) app, using expo-router, NativeWind and Supabase
 - `supabase/migrations/`: database tables, row level security and RPCs the app depends on
@@ -79,14 +79,41 @@ this file afterwards, since the older file recreates the open policy.
 
 ### Church admins
 
-Make someone the admin of a church by adding a row to `church_admins` (church id + user id) in the
-dashboard. Admins see "Manage church" on that church's page.
+Make someone the first admin of a church by adding a row to `church_admins` (church id + user id) in
+the dashboard. After that, admins manage the church from the app:
+
+- **Getting there:** Settings > "Manage your church" (or "Churches you manage" for admins of more than
+  one, with a badge for open reports), or "Manage church" on the church's page. Each church has a
+  dashboard with member, admin and open-report counts.
+- **Church profile:** about, service times, website and phone. The name, address and photo come
+  from the map listing and stay read-only.
+- **Members:** search, make a member an admin, remove an admin's role (or step down yourself),
+  remove a member, ban and unban. A church always keeps at least one admin. A banned person loses
+  their membership and can't rejoin until an admin unbans them. Admins can't be banned until their
+  admin role is removed. Any admin can remove another admin's role, so only make people you trust
+  admins.
+- **Reports:** open (or all) reports about the church's posts and comments, with what was reported
+  and who wrote it, but not who reported it. Admins can view the post, delete the content, dismiss
+  the report, or ban the author. Resolving a report also resolves other open reports about the same
+  content.
+
+All of this is enforced in the database by `20261108120000_church_admin_tools.sql`: every RPC checks
+the caller is an admin of that church, bans are enforced by a trigger on `users.church_id`, and
+clients can no longer update `reports` rows directly (only through `resolve_church_report`).
+
+#### Applying it by hand
+
+1. Run `supabase/migrations/20261108120000_church_admin_tools.sql` in the SQL Editor (or
+   `supabase db push`) after the earlier migrations. It's safe to re-run.
+2. Ship a new app build. The old "Manage church" screen in older builds keeps working with the
+   migration applied, so the order doesn't matter, but the new admin screens need the migration.
 
 ### Reports
 
-Reports from the app land in the `reports` table. Review them in the dashboard and act within 24 hours
-(an App Store requirement for apps with user-generated content). Church admins can also read reports
-about their church's content.
+Reports from the app land in the `reports` table. They must be acted on within 24 hours (an App Store
+requirement for apps with user-generated content). Church admins handle reports about their church's
+posts and comments in the app (above). Reports about user accounts aren't tied to a church, so review
+those in the dashboard (Table Editor > reports, `target_type = 'user'`).
 
 ## Checks
 
@@ -102,7 +129,8 @@ supabase/tests/run.sh
 keep it even though the app code doesn't import it.
 
 `run.sh` applies the migrations to a throwaway local Postgres (16+) twice and checks the access rules
-as signed-in users. Each `*_test.sql` file (`rules_test.sql`, `friends_test.sql`, `follows_privacy_test.sql`)
+as signed-in users. Each `*_test.sql` file (`rules_test.sql`, `friends_test.sql`, `follows_privacy_test.sql`,
+`church_admin_test.sql`)
 gets its own fresh database.
 
 ## Releasing

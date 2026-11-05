@@ -91,7 +91,7 @@ function Routes() {
                 <Stack.Screen name="follow-requests" options={{ headerShown: false }} />
                 <Stack.Screen name="friend-requests" options={{ headerShown: false }} />
                 <Stack.Screen name="friends/[userId]" options={{ headerShown: false }} />
-                <Stack.Screen name="church-admin/[churchId]" options={{ headerShown: false }} />
+                <Stack.Screen name="church-admin" options={{ headerShown: false }} />
             </Stack.Protected>
             <Stack.Protected guard={!session}>
                 <Stack.Screen name="email-login" options={{ headerShown: false }} />

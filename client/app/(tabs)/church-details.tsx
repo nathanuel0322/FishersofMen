@@ -44,7 +44,8 @@ export default function ChurchDetails() {
         setUpdatingMembership(false);
         if (error) {
             console.error("Error updating church membership:", error);
-            toastError("Couldn't update your church, please try again.");
+            // 42501: banned from this church by its admins
+            toastError(error.code === "42501" ? error.message : "Couldn't update your church, please try again.");
             return;
         }
         setUser((prev) => (prev ? { ...prev, church_id: nextChurchId ?? undefined } : prev));
