@@ -17,6 +17,8 @@ and setup.
 - `supabase/migrations/`: SQL migrations. `supabase/tests/`: PGlite tests for them.
 - `server/`: only `package.json` is tracked. The Render server (`fishers-of-men.onrender.com`, Backblaze upload
   endpoints) and `church_fetcher.js` are not in the repo.
+- `docs/artifacts/cloud-session-add-friends.md`: transcript of the 2026-11-05 cloud session that built friends,
+  private follows and church admin tools on branch `claude/friends`.
 
 ## Commands
 
