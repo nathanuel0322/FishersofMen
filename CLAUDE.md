@@ -51,3 +51,7 @@ Install client deps with `cd client && npm install`.
 - Platform admins live in `platform_admins`; church roles (`member`/`admin`/`owner`) in `church_members`.
 - There's no `client/.env` in the repo (copy `client/.env.example`), so signed-in flows can't be tested locally
   without the user's keys.
+
+## Pull requests
+
+- No pull requests. I'm the only programmer here, so never open, offer or suggest a PR. When work is ready, commit it, and push when I say.
