@@ -35,7 +35,7 @@ Expo (SDK 58, expo-router, NativeWind) church finder and church feed app in `cli
 - Local function secrets go in `supabase/functions/.env` (gitignored). Never add `[edge_runtime.secrets]` to
   `supabase/config.toml`: `supabase secrets set` uploads that table to the hosted project and overwrites its secrets.
 - Linked CLI database commands (`db push`, `db dump` with `--linked`) fail on the hosted project with
-  `DbConfigLoginRoleStatusError`. Use the database password instead: `supabase db push --db-url
+  `DbConfigLoginRoleStatusError` or `DbConfigLoginRoleMissingPrivilegedRoleError`, even after `supabase login`. Use the database password instead: `supabase db push --db-url
   "postgresql://postgres.<ref>:<url-encoded password>@aws-1-us-east-1.pooler.supabase.com:5432/postgres"`.
   Management API commands (`secrets set`, `functions deploy --use-api`, `config push`) work normally.
 - Never print or commit the service role key, database password or Resend key. `backups/` holds hosted data dumps
