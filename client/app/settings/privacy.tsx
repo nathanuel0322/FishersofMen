@@ -35,8 +35,9 @@ export default function Privacy() {
                 }
             />
             <Text className="text-secondary6 text-sm px-5 pt-3 leading-5">
-                When your account is private, only people you follow can see your bio, follower counts, church and saved
-                churches. Everyone can still see your name and photo on posts you share in your church's feed.
+                When your account is private, people have to request to follow you and you approve each request. Only
+                approved followers can see your bio, follower counts, church and saved churches. Everyone can still see
+                your name and photo, including on posts you share in your church's feed.
             </Text>
         </ScrollView>
     );

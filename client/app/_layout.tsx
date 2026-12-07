@@ -71,6 +71,9 @@ function Routes() {
                 <Stack.Screen name="church/[id]/claim" options={{ title: "Claim Church", presentation: "modal" }} />
                 <Stack.Screen name="church/[id]/manage" options={{ title: "Manage Church" }} />
                 <Stack.Screen name="user/[id]" options={{ title: "" }} />
+                <Stack.Screen name="connections/[id]" options={{ title: "Connections" }} />
+                <Stack.Screen name="people" options={{ title: "People" }} />
+                <Stack.Screen name="follow-requests" options={{ title: "Follow Requests" }} />
                 <Stack.Screen name="post/[id]" options={{ title: "Post" }} />
                 <Stack.Screen name="new-post" options={{ title: "New Post", presentation: "modal" }} />
                 <Stack.Screen name="edit-profile" options={{ title: "Edit Profile", presentation: "modal" }} />

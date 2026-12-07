@@ -1,6 +1,6 @@
 import { useCallback, useContext, useEffect, useState } from "react";
 import { ActivityIndicator, Alert, Pressable, ScrollView, Text, View } from "react-native";
-import { Redirect, router, useLocalSearchParams } from "expo-router";
+import { Redirect, router, useIsFocused, useLocalSearchParams } from "expo-router";
 import { Ionicons } from "@expo/vector-icons";
 import { formatDistanceToNow } from "date-fns";
 import { supabase } from "@/supabase";
@@ -11,7 +11,30 @@ import { ChurchThumbnail } from "@/components/maps/ChurchCard";
 import FormInput from "@/components/FormInput";
 import FormButton from "@/components/FormButton";
 import Avatar from "@/components/Avatar";
-import { Author } from "@/components/feed/posts";
+import MemberRow from "@/components/church/MemberRow";
+import EventCard from "@/components/church/EventCard";
+import {
+    BannedUser,
+    ChurchMember,
+    addChurchAdmin,
+    banChurchMember,
+    getChurchBans,
+    getChurchMembers,
+    removeChurchAdmin,
+    removeChurchMember,
+    transferChurchOwnership,
+    unbanChurchMember,
+} from "@/components/church/admin";
+import { ChurchEvent, createEvent, deleteEvent, getUpcomingEvents, parseLocalDateTime } from "@/components/church/events";
+
+type Tab = "details" | "reports" | "members" | "banned" | "events";
+const TABS: { key: Tab; label: string }[] = [
+    { key: "details", label: "Details" },
+    { key: "reports", label: "Reports" },
+    { key: "members", label: "Members" },
+    { key: "banned", label: "Banned" },
+    { key: "events", label: "Events" },
+];
 
 type EditableField = "name" | "formatted_address" | "website" | "phone" | "service_times" | "about";
 
@@ -24,15 +47,11 @@ interface FeedReport {
     reported: { username: string } | null;
 }
 
-interface ChurchAdmin {
-    role: "owner" | "admin";
-    admin: Author;
-}
-
 export default function ManageChurch() {
     const { id } = useLocalSearchParams<{ id: string }>();
     const churchId = Number(id);
-    const { user } = useContext(AuthContext);
+    const { user, refreshUser } = useContext(AuthContext);
+    const focused = useIsFocused();
     const [church, setChurch] = useState<Church | null>(null);
     const [form, setForm] = useState<Record<EditableField, string>>({
         name: "",
@@ -45,7 +64,12 @@ export default function ManageChurch() {
     const [saving, setSaving] = useState(false);
     const [uploading, setUploading] = useState(false);
     const [reports, setReports] = useState<FeedReport[]>([]);
-    const [admins, setAdmins] = useState<ChurchAdmin[]>([]);
+    const [tab, setTab] = useState<Tab>("details");
+    const [members, setMembers] = useState<ChurchMember[]>([]);
+    const [bans, setBans] = useState<BannedUser[]>([]);
+    const [events, setEvents] = useState<ChurchEvent[]>([]);
+    const [eventForm, setEventForm] = useState({ title: "", date: "", time: "", location: "", description: "" });
+    const [savingEvent, setSavingEvent] = useState(false);
 
     const loadReports = useCallback(async () => {
         const { data, error } = await supabase
@@ -85,14 +109,135 @@ export default function ManageChurch() {
                     about: loaded.about ?? "",
                 });
             });
-        supabase
-            .from("church_admins")
-            .select("role, admin:public_profiles!church_admins_user_id_fkey(id, username, name, imgurl)")
-            .eq("church_id", churchId)
-            .order("created_at")
-            .then(({ data }) => data && setAdmins(data as unknown as ChurchAdmin[]));
         loadReports();
     }, [churchId, loadReports]);
+
+    const loadMembers = useCallback(async () => {
+        try {
+            setMembers(await getChurchMembers(churchId));
+        } catch (error) {
+            toastError(error instanceof Error ? error.message : "Couldn't load members.");
+        }
+    }, [churchId]);
+    const loadBans = useCallback(async () => {
+        try {
+            setBans(await getChurchBans(churchId));
+        } catch (error) {
+            toastError(error instanceof Error ? error.message : "Couldn't load banned people.");
+        }
+    }, [churchId]);
+    const loadEvents = useCallback(async () => {
+        try {
+            setEvents(await getUpcomingEvents(churchId, 50));
+        } catch {
+            toastError("Couldn't load events.");
+        }
+    }, [churchId]);
+
+    // Reload the lists whenever the screen is focused, so they never go stale behind other screens.
+    useEffect(() => {
+        if (!focused) return;
+        loadMembers();
+        loadBans();
+        loadEvents();
+    }, [focused, loadMembers, loadBans, loadEvents]);
+
+    const myRole = members.find((member) => member.id === user?.id)?.role ?? null;
+    const isOwner = myRole === "owner";
+
+    /** Runs a membership action, then refreshes the lists (and our own roles, which it may have changed). */
+    const act = async (action: () => Promise<unknown>, success: string) => {
+        try {
+            await action();
+            toastSuccess(success);
+        } catch (error) {
+            toastError(error instanceof Error ? error.message : "Something went wrong.");
+        }
+        await Promise.all([loadMembers(), loadBans()]);
+        refreshUser();
+    };
+
+    const confirm = (title: string, message: string, label: string, onConfirm: () => void, destructive = true) =>
+        Alert.alert(title, message, [
+            { text: "Cancel", style: "cancel" },
+            { text: label, style: destructive ? "destructive" : "default", onPress: onConfirm },
+        ]);
+
+    const openMemberActions = (member: ChurchMember) => {
+        const who = member.name || `@${member.username}`;
+        const buttons: { text: string; style?: "destructive" | "cancel"; onPress?: () => void }[] = [];
+        if (isOwner && member.role === null)
+            buttons.push({ text: "Make admin", onPress: () => act(() => addChurchAdmin(churchId, member.id), `${who} is now an admin.`) });
+        if (isOwner && member.role === "admin")
+            buttons.push({ text: "Remove admin", onPress: () => act(() => removeChurchAdmin(churchId, member.id), `${who} is no longer an admin.`) });
+        if (isOwner && member.role !== "owner")
+            buttons.push({
+                text: "Make owner",
+                onPress: () =>
+                    confirm("Transfer ownership?", `${who} will become the owner and you'll become an admin.`, "Transfer", () =>
+                        act(() => transferChurchOwnership(churchId, member.id), `${who} is now the owner.`)
+                    , false),
+            });
+        if (member.role === null) {
+            buttons.push({
+                text: "Remove from church",
+                style: "destructive",
+                onPress: () =>
+                    confirm("Remove from church?", `${who} will leave this church and can rejoin later.`, "Remove", () =>
+                        act(() => removeChurchMember(churchId, member.id), `${who} was removed.`)
+                    ),
+            });
+            buttons.push({
+                text: "Ban",
+                style: "destructive",
+                onPress: () =>
+                    confirm("Ban this person?", `${who} will be removed and can't rejoin this church.`, "Ban", () =>
+                        act(() => banChurchMember(churchId, member.id), `${who} was banned.`)
+                    ),
+            });
+        }
+        if (buttons.length === 0) return;
+        Alert.alert(who, undefined, [...buttons, { text: "Cancel", style: "cancel" }]);
+    };
+
+    const stepDown = () =>
+        confirm("Step down as admin?", "You'll lose access to these tools.", "Step down", () =>
+            act(() => removeChurchAdmin(churchId, user!.id), "You stepped down.")
+        );
+
+    const addEvent = async () => {
+        const title = eventForm.title.trim();
+        if (!title) return toastError("Give the event a title.");
+        const startsAt = parseLocalDateTime(eventForm.date, eventForm.time);
+        if (!startsAt) return toastError("Enter the date as YYYY-MM-DD and the time as HH:MM (24 hour).");
+        if (startsAt.getTime() < Date.now()) return toastError("That start time has already passed.");
+        setSavingEvent(true);
+        try {
+            await createEvent(churchId, {
+                title,
+                startsAt,
+                location: eventForm.location.trim(),
+                description: eventForm.description.trim(),
+            });
+            setEventForm({ title: "", date: "", time: "", location: "", description: "" });
+            toastSuccess("Event added.");
+            loadEvents();
+        } catch {
+            toastError("Couldn't add the event.");
+        } finally {
+            setSavingEvent(false);
+        }
+    };
+
+    const removeEvent = (event: ChurchEvent) =>
+        confirm("Delete this event?", event.title, "Delete", async () => {
+            try {
+                await deleteEvent(event.id);
+                setEvents((current) => current.filter((e) => e.id !== event.id));
+            } catch {
+                toastError("Couldn't delete the event.");
+            }
+        });
 
     if (!user) return null;
     if (!user.admin_church_ids.includes(churchId)) return <Redirect href={`/church/${churchId}`} />;
@@ -172,6 +317,22 @@ export default function ManageChurch() {
             keyboardShouldPersistTaps="handled"
             automaticallyAdjustKeyboardInsets
         >
+                <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerClassName="gap-2 pb-2">
+                    {TABS.map(({ key, label }) => (
+                        <Pressable
+                            key={key}
+                            onPress={() => setTab(key)}
+                            accessibilityRole="tab"
+                            accessibilityState={{ selected: tab === key }}
+                            className={`rounded-full px-4 py-2 ${tab === key ? "bg-primary4" : "bg-neutral11"}`}
+                        >
+                            <Text className="text-white font-semibold">{label}</Text>
+                        </Pressable>
+                    ))}
+                </ScrollView>
+
+                {tab === "reports" && (
+                <>
                 <SectionTitle>Reports in your feed</SectionTitle>
                 {reports.length === 0 ? (
                     <Text className="text-secondary6 mb-2">Nothing to review. 🙏</Text>
@@ -204,6 +365,11 @@ export default function ManageChurch() {
                     ))
                 )}
 
+                </>
+                )}
+
+                {tab === "details" && (
+                <>
                 <SectionTitle>Church details</SectionTitle>
                 <Pressable onPress={changePhoto} className="self-center mb-4 items-center gap-2" accessibilityLabel="Change church photo">
                     {uploading ? (
@@ -242,16 +408,110 @@ export default function ManageChurch() {
                     <FormButton buttonTitle="Save Details" onPress={save} loading={saving} />
                 </View>
 
-                <SectionTitle>Admins</SectionTitle>
-                {admins.map(({ role, admin }) => (
-                    <View key={admin.id} className="flex-row items-center gap-3 py-2">
-                        <Avatar uri={admin.imgurl} size={36} />
+                </>
+                )}
+
+                {tab === "members" && (
+                <>
+                <SectionTitle>Members</SectionTitle>
+                {members.length === 0 && <Text className="text-secondary6">No members yet.</Text>}
+                {members.map((member) => (
+                    <MemberRow
+                        key={member.id}
+                        imgurl={member.imgurl}
+                        name={member.name}
+                        username={member.username}
+                        badge={member.role}
+                        subtitle={member.is_member ? undefined : "not a member"}
+                        onPress={
+                            member.id !== user.id && (isOwner || member.role === null) ? () => openMemberActions(member) : undefined
+                        }
+                    />
+                ))}
+                {myRole === "admin" && (
+                    <View className="items-center mt-4">
+                        <FormButton buttonTitle="Step down as admin" style={{ backgroundColor: colorSet.neutral11 }} onPress={stepDown} />
+                    </View>
+                )}
+                </>
+                )}
+
+                {tab === "banned" && (
+                <>
+                <SectionTitle>Banned</SectionTitle>
+                {bans.length === 0 && <Text className="text-secondary6">No one is banned.</Text>}
+                {bans.map((banned) => (
+                    <View key={banned.id} className="flex-row items-center">
                         <View className="flex-1">
-                            <Text className="text-white">{admin.name || `@${admin.username}`}</Text>
-                            <Text className="text-secondary6 text-xs capitalize">{role}</Text>
+                            <MemberRow
+                                imgurl={banned.imgurl}
+                                name={banned.name}
+                                username={banned.username}
+                                subtitle={`banned ${formatDistanceToNow(new Date(banned.banned_at), { addSuffix: true })}`}
+                            />
                         </View>
+                        <SmallButton
+                            label="Unban"
+                            onPress={() => act(() => unbanChurchMember(churchId, banned.id), "Unbanned.")}
+                        />
                     </View>
                 ))}
+                </>
+                )}
+
+                {tab === "events" && (
+                <>
+                <SectionTitle>Add an event</SectionTitle>
+                <View className="items-center">
+                    <FormInput
+                        labelValue={eventForm.title}
+                        onChangeText={(title) => setEventForm((f) => ({ ...f, title }))}
+                        placeholderText="Title"
+                        maxLength={120}
+                    />
+                    <FormInput
+                        labelValue={eventForm.date}
+                        onChangeText={(date) => setEventForm((f) => ({ ...f, date }))}
+                        placeholderText="Date (YYYY-MM-DD)"
+                        keyboardType="numbers-and-punctuation"
+                        autoCorrect={false}
+                        maxLength={10}
+                    />
+                    <FormInput
+                        labelValue={eventForm.time}
+                        onChangeText={(time) => setEventForm((f) => ({ ...f, time }))}
+                        placeholderText="Start time (HH:MM, 24 hour)"
+                        keyboardType="numbers-and-punctuation"
+                        autoCorrect={false}
+                        maxLength={5}
+                    />
+                    <FormInput
+                        labelValue={eventForm.location}
+                        onChangeText={(location) => setEventForm((f) => ({ ...f, location }))}
+                        placeholderText="Location (optional)"
+                        maxLength={200}
+                    />
+                    <FormInput
+                        labelValue={eventForm.description}
+                        onChangeText={(description) => setEventForm((f) => ({ ...f, description }))}
+                        placeholderText="Description (optional)"
+                        multiline
+                        maxLength={1000}
+                    />
+                    <FormButton buttonTitle="Add Event" onPress={addEvent} loading={savingEvent} />
+                </View>
+                <SectionTitle>Upcoming events</SectionTitle>
+                {events.length === 0 ? (
+                    <Text className="text-secondary6">No upcoming events.</Text>
+                ) : (
+                    <View className="gap-3">
+                        {events.map((event) => (
+                            <EventCard key={event.id} event={event} onDelete={() => removeEvent(event)} />
+                        ))}
+                    </View>
+                )}
+                </>
+                )}
         </ScrollView>
     );
 }

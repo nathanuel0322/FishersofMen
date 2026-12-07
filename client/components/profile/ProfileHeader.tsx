@@ -7,6 +7,7 @@ import { Church } from "../authentication/AuthProvider";
 import { colorSet } from "../GlobalStyles";
 import Avatar from "../Avatar";
 import { ChurchCard } from "../maps/ChurchCard";
+import { fetchFollowCounts } from "../people/people";
 
 export interface ProfileSummary {
     id: string;
@@ -23,10 +24,10 @@ export interface ProfileSummary {
 export function useFollowCounts(userId: string, refreshKey: unknown = null) {
     const [counts, setCounts] = useState({ followers: 0, following: 0 });
     useEffect(() => {
-        Promise.all([
-            supabase.from("follows").select("*", { count: "exact", head: true }).eq("following_id", userId),
-            supabase.from("follows").select("*", { count: "exact", head: true }).eq("follower_id", userId),
-        ]).then(([followers, following]) => setCounts({ followers: followers.count ?? 0, following: following.count ?? 0 }));
+        if (!userId) return;
+        fetchFollowCounts(userId)
+            .then(setCounts)
+            .catch((error) => console.warn(error));
     }, [userId, refreshKey]);
     return counts;
 }
@@ -106,8 +107,8 @@ export default function ProfileHeader({
 
             {counts && (
                 <View className="flex-row gap-10 mt-4">
-                    <Stat value={counts.followers} label="Followers" />
-                    <Stat value={counts.following} label="Following" />
+                    <Stat value={counts.followers} label="Followers" onPress={() => openConnections(profile.id, "followers")} />
+                    <Stat value={counts.following} label="Following" onPress={() => openConnections(profile.id, "following")} />
                     <Stat value={profile.favorites?.length ?? 0} label="Saved" />
                 </View>
             )}
@@ -117,12 +118,16 @@ export default function ProfileHeader({
     );
 }
 
-function Stat({ value, label }: { value: number; label: string }) {
+function openConnections(id: string, kind: "followers" | "following") {
+    router.push({ pathname: "/connections/[id]", params: { id, kind } });
+}
+
+function Stat({ value, label, onPress }: { value: number; label: string; onPress?: () => void }) {
     return (
-        <View className="items-center">
+        <TouchableOpacity disabled={!onPress} onPress={onPress} accessibilityRole="button" className="items-center">
             <Text className="text-white text-xl font-semibold">{value}</Text>
             <Text className="text-secondary6 text-sm">{label}</Text>
-        </View>
+        </TouchableOpacity>
     );
 }
 

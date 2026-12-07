@@ -76,11 +76,15 @@ export default function Feed() {
         });
     }, [churchId]);
 
+    // Pinned posts stay on top in both sorts, so a pin change re-sorts locally without a refetch.
     const sorted = useMemo(
         () =>
-            sort === "New"
-                ? posts
-                : [...posts].sort((a, b) => b.like_count - a.like_count || b.created_at.localeCompare(a.created_at)),
+            [...posts].sort(
+                (a, b) =>
+                    Number(b.pinned) - Number(a.pinned) ||
+                    (sort === "Top" ? b.like_count - a.like_count : 0) ||
+                    b.created_at.localeCompare(a.created_at)
+            ),
         [posts, sort]
     );
 

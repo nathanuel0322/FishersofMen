@@ -8,6 +8,8 @@ import { colorSet } from "@/components/GlobalStyles";
 import { supabase } from "@/supabase";
 import { toastError, toastSuccess } from "@/components/GlobalFunctions";
 import FormButton from "@/components/FormButton";
+import EventCard from "@/components/church/EventCard";
+import { ChurchEvent, getUpcomingEvents } from "@/components/church/events";
 
 export default function ChurchDetails() {
     const { id } = useLocalSearchParams<{ id: string }>();
@@ -16,6 +18,7 @@ export default function ChurchDetails() {
     const [church, setChurch] = useState<Church | null>(null);
     const [notFound, setNotFound] = useState(false);
     const [savingMembership, setSavingMembership] = useState(false);
+    const [events, setEvents] = useState<ChurchEvent[]>([]);
     const [claimStatus, setClaimStatus] = useState<"pending" | "approved" | "rejected" | null>(null);
 
     // Reload on focus to pick up edits from the manage screen and claims filed or approved since.
@@ -30,6 +33,9 @@ export default function ChurchDetails() {
                     if (error || !data) setNotFound(true);
                     else setChurch(data as Church);
                 });
+            getUpcomingEvents(churchId, 5)
+                .then(setEvents)
+                .catch(() => {});
             supabase
                 .from("church_claims")
                 .select("status")
@@ -65,7 +71,8 @@ export default function ChurchDetails() {
         setSavingMembership(true);
         const { error } = await supabase.from("users").update({ church_id: newChurchId }).eq("id", user.id);
         setSavingMembership(false);
-        if (error) return toastError("Couldn't update your church.");
+        // The database raises readable messages (e.g. "You can't join this church." for a ban); show those.
+        if (error) return toastError(error.code === "P0001" || /join this church/i.test(error.message) ? error.message : "Couldn't update your church.");
         updateUser({ church_id: newChurchId });
         toastSuccess(newChurchId ? `Welcome to ${church?.name}!` : "You left this church.");
     };
@@ -156,6 +163,17 @@ export default function ChurchDetails() {
                                     <Text className="text-white text-base leading-6">{church.about}</Text>
                                 </View>
                             )}
+                        </View>
+                    )}
+
+                    {events.length > 0 && (
+                        <View className="w-full gap-3 mt-4">
+                            <Text className="text-secondary6 text-xs font-semibold uppercase tracking-wider">
+                                Upcoming Events
+                            </Text>
+                            {events.map((event) => (
+                                <EventCard key={event.id} event={event} />
+                            ))}
                         </View>
                     )}
 

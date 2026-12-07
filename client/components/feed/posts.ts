@@ -20,6 +20,7 @@ export interface Post {
     like_count: number;
     comment_count: number;
     liked: boolean;
+    pinned: boolean;
 }
 
 export interface Comment {
@@ -44,7 +45,8 @@ type PostRow = Omit<Post, "like_count" | "comment_count" | "liked"> & {
 export async function fetchPosts(userId: string, filter: { churchId: number } | { postId: number }) {
     let query = supabase
         .from("posts")
-        .select(`id, created_at, user_id, church_id, title, body, ${authorFields("posts")}, post_likes(count), comments(count)`)
+        .select(`id, created_at, user_id, church_id, title, body, pinned, ${authorFields("posts")}, post_likes(count), comments(count)`)
+        .order("pinned", { ascending: false })
         .order("created_at", { ascending: false })
         .limit(50);
     query = "churchId" in filter ? query.eq("church_id", filter.churchId) : query.eq("id", filter.postId);
@@ -76,6 +78,13 @@ export async function setLiked(postId: number, liked: boolean) {
         ? await supabase.from("post_likes").insert({ post_id: postId })
         : await supabase.from("post_likes").delete().eq("post_id", postId);
     if (error) throw error;
+}
+
+/** Pins or unpins a post at the top of its church feed. Only that church's admins can; throws otherwise. */
+export async function setPinned(postId: number, pinned: boolean) {
+    const { data, error } = await supabase.from("posts").update({ pinned }).eq("id", postId).select("id");
+    if (error) throw error;
+    if (!data || data.length === 0) throw new Error("Not allowed to pin this post.");
 }
 
 const REPORT_REASONS = ["Spam", "Harassment or hate", "Sexual or violent content", "Something else"];

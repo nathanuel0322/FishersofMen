@@ -4,9 +4,9 @@ import { Ionicons } from "@expo/vector-icons";
 import { formatDistanceToNow } from "date-fns";
 import Avatar from "../Avatar";
 import { colorSet } from "../GlobalStyles";
-import { toastError } from "../GlobalFunctions";
+import { toastError, toastSuccess } from "../GlobalFunctions";
 import { supabase } from "@/supabase";
-import { confirmBlock, Post, report, setLiked } from "./posts";
+import { confirmBlock, Post, report, setLiked, setPinned } from "./posts";
 
 export default function PostCard({
     post,
@@ -46,15 +46,30 @@ export default function PostCard({
         else onRemove("post");
     };
 
+    const togglePin = async () => {
+        const pinned = !post.pinned;
+        try {
+            await setPinned(post.id, pinned);
+            onChange({ ...post, pinned });
+            toastSuccess(pinned ? "Pinned to the top of the feed." : "Unpinned.");
+        } catch {
+            toastError("Couldn't update the pin.");
+        }
+    };
+
+    const pinAction = canModerate ? [{ text: post.pinned ? "Unpin" : "Pin to top", onPress: togglePin }] : [];
+
     const showMenu = () => {
         if (isOwn)
             return Alert.alert("Your post", undefined, [
+                ...pinAction,
                 { text: "Delete Post", style: "destructive", onPress: deletePost },
                 { text: "Cancel", style: "cancel" },
             ]);
         if (!post.author) {
             if (canModerate)
                 Alert.alert("Post", undefined, [
+                    ...pinAction,
                     { text: "Remove Post", style: "destructive", onPress: deletePost },
                     { text: "Cancel", style: "cancel" },
                 ]);
@@ -62,6 +77,7 @@ export default function PostCard({
         }
         const author = post.author;
         Alert.alert(`Post by @${author.username}`, undefined, [
+            ...pinAction,
             ...(canModerate
                 ? [{ text: "Remove Post (Church Admin)", style: "destructive" as const, onPress: deletePost }]
                 : []),
@@ -84,6 +100,12 @@ export default function PostCard({
             onPress={openPost}
             className="rounded-2xl bg-neutral11 p-4 gap-3"
         >
+            {post.pinned && (
+                <View className="flex-row items-center gap-1">
+                    <Ionicons name="pin" size={14} color={colorSet.secondary6} />
+                    <Text className="text-secondary6 text-xs font-semibold">Pinned</Text>
+                </View>
+            )}
             <View className="flex-row items-center gap-3">
                 <TouchableOpacity
                     className="flex-row items-center gap-3 flex-1"
