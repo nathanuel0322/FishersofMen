@@ -10,6 +10,8 @@ Expo (SDK 58, expo-router, NativeWind) church finder and church feed app in `cli
   rules live in RLS and security-definer functions, not in the app, so permission changes go in a new migration.
 - `supabase/functions/notify-moderator/` emails new reports and church claims; a database trigger calls it via
   pg_net with a shared secret (Vault `moderator_webhook_secret` must equal the function's `MODERATOR_WEBHOOK_SECRET`).
+- `landing/` is the static pre-launch page (no build step). Signups go through the `join_waitlist` RPC into
+  `public.waitlist`, which only the service role can read; `?ref=<channel>` on the URL is saved as `source`.
 - `scripts/import-churches.mjs` loads churches from OpenStreetMap (not Google Places: cost and caching terms).
   It never overwrites verified (claimed) churches.
 
