@@ -209,7 +209,7 @@ export default function ManageChurch() {
         const title = eventForm.title.trim();
         if (!title) return toastError("Give the event a title.");
         const startsAt = parseLocalDateTime(eventForm.date, eventForm.time);
-        if (!startsAt) return toastError("Enter the date as YYYY-MM-DD and the time as HH:MM (24 hour).");
+        if (!startsAt) return toastError("Enter the date as YYYY-MM-DD and the time as HH:MM (24-hour clock).");
         if (startsAt.getTime() < Date.now()) return toastError("That start time has already passed.");
         setSavingEvent(true);
         try {
@@ -480,7 +480,7 @@ export default function ManageChurch() {
                     <FormInput
                         labelValue={eventForm.time}
                         onChangeText={(time) => setEventForm((f) => ({ ...f, time }))}
-                        placeholderText="Start time (HH:MM, 24 hour)"
+                        placeholderText="Start time (HH:MM, 24-hour clock)"
                         keyboardType="numbers-and-punctuation"
                         autoCorrect={false}
                         maxLength={5}
