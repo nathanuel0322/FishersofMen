@@ -20,6 +20,7 @@ Expo (SDK 58, expo-router, NativeWind) church finder and church feed app in `cli
 - `npm run db:start`, `npm start`, `npm run ios` from the repo root. Use `npm run ios`, not `npx expo run:ios`:
   Xcode 27 replaced Simulator.app with DeviceHub, which Expo doesn't handle yet. CocoaPods needs `LANG=en_US.UTF-8`.
 - Type check: `cd client && npx tsc --noEmit`.
+- Database tests: `npm run db:test` (pgTAP files in `supabase/tests/`, run against the local DB after `npm run db:reset`).
 - Import `ThemeProvider`/`useIsFocused` from `expo-router`, not `@react-navigation/native` (expo-router 58 bundles
   its own copy).
 
