@@ -1,18 +1,21 @@
 {
     "name": "fishersofmen",
     "version": "1.0.0",
-    "main": "index.js",
     "scripts": {
-        "test": "echo \"Error: no test specified\" && exit 1",
-        "start": "concurrently \"npm run start:client\" \"npm run start:server\"",
-        "start:web": "concurrently \"cd client && npx expo start --web\" \"npm run start:server\"",
-        "start:client": "cd client && npm run ios",
-        "start:server": "cd server && npm run dev"
+        "start": "cd client && npx expo start",
+        "ios": "client/scripts/run-ios-simulator.sh",
+        "db:start": "supabase start",
+        "db:stop": "supabase stop",
+        "db:reset": "supabase db reset",
+        "db:test": "supabase test db",
+        "db:studio": "open http://127.0.0.1:54323",
+        "import-churches": "node scripts/import-churches.mjs"
     },
     "author": "Nathanuel Dixon",
     "license": "ISC",
     "description": "",
     "devDependencies": {
+        "supabase": "^2.121.0",
         "typescript": "^5.7.2"
     }
 }

@@ -1,146 +1,152 @@
 import React, { createContext, useCallback, useEffect, useState } from "react";
-
+import { Linking } from "react-native";
 import { supabase } from "../../supabase";
 import { Session, User as SupabaseUser } from "@supabase/supabase-js";
 import { toastError } from "../GlobalFunctions";
 
-interface User extends SupabaseUser {
-    email?: string;
-    coverurl?: string;
-    imgurl?: string;
-    // legacy arrays; follows now live in the follows table (see components/profile/profiles.ts)
-    followers?: string[];
-    following?: string[];
-    name?: string;
-    username?: string;
-    bio?: string;
-    blocked?: string[];
-    private?: boolean;
-    favorites?: number[];
-    church_id?: number | string | null;
+export interface Profile {
+    id: string;
+    username: string;
+    name: string | null;
+    bio: string | null;
+    imgurl: string | null;
+    coverurl: string | null;
+    private: boolean;
+    favorites: number[];
+    church_id: number | null;
+    /** Churches this user manages. */
+    admin_church_ids: number[];
 }
+
+export type User = SupabaseUser & Profile;
 
 export interface Church {
     id: number;
     lat: number;
     lng: number;
     name: string;
-    photo_name: string;
-    formatted_address: string;
-    // editable by church admins (see supabase/migrations)
-    description?: string | null;
-    website?: string | null;
-    phone?: string | null;
-    service_times?: string | null;
+    formatted_address: string | null;
+    denomination: string | null;
+    website: string | null;
+    phone: string | null;
+    photo_url: string | null;
+    about: string | null;
+    service_times: string | null;
+    verified: boolean;
 }
 
 interface AuthContextType {
-    user: User | undefined | null;
-    setUser: React.Dispatch<React.SetStateAction<User | undefined | null>>;
-    username: string;
-    setUsername: React.Dispatch<React.SetStateAction<string>>;
-    location: { latitude: number; longitude: number } | null;
-    setLocation: React.Dispatch<React.SetStateAction<{ latitude: number; longitude: number } | null>>;
-    churches: Church[];
-    setChurches: React.Dispatch<React.SetStateAction<Church[]>>;
-    session: Session | undefined;
-    setSession: React.Dispatch<React.SetStateAction<Session | undefined>>;
+    user: User | null;
+    session: Session | null;
     loading: boolean;
-    setLoading: React.Dispatch<React.SetStateAction<boolean>>;
-    logout: () => Promise<void>;
-    // re-read the signed-in user's profile row
+    /** Re-reads the signed-in user's profile row, e.g. after editing it. */
     refreshUser: () => Promise<void>;
+    /** Applies a local change to the profile without a round trip (the caller has already saved it). */
+    updateUser: (changes: Partial<Profile>) => void;
+    logout: () => Promise<void>;
 }
 
 export const AuthContext = createContext<AuthContextType>({
-    user: undefined,
-    setUser: () => {},
-    username: "",
-    setUsername: () => {},
-    location: null,
-    setLocation: () => {},
+    user: null,
+    session: null,
     loading: true,
-    setLoading: () => {},
-    churches: [],
-    setChurches: () => {},
-    session: undefined,
-    setSession: () => {},
-    logout: async () => {},
     refreshUser: async () => {},
+    updateUser: () => {},
+    logout: async () => {},
 });
 
-export const AuthProvider = ({ children }: React.PropsWithChildren<{}>) => {
-    const [user, setUser] = useState<User | undefined | null>(null);
-    const [username, setUsername] = useState("");
-    const [location, setLocation] = useState<{ latitude: number; longitude: number } | null>(null);
-    const [churches, setChurches] = useState<Church[]>([]);
+/** The user's profile, or null if their account no longer exists. Throws if it can't be loaded. */
+async function fetchProfile(id: string) {
+    const { data, error } = await supabase.from("users").select("*, church_admins(church_id)").eq("id", id).maybeSingle();
+    if (error) throw error;
+    if (!data) return null;
+    const { church_admins, ...profile } = data as Omit<Profile, "admin_church_ids"> & {
+        church_admins: { church_id: number }[];
+    };
+    return { ...profile, admin_church_ids: church_admins.map((admin) => admin.church_id) };
+}
+
+export const AuthProvider = ({ children }: React.PropsWithChildren) => {
+    const [session, setSession] = useState<Session | null>(null);
+    const [user, setUser] = useState<User | null>(null);
     const [loading, setLoading] = useState(true);
-    const [session, setSession] = useState<Session | undefined>(undefined);
 
-    // The full profile row comes from get_my_user(): other users' rows only expose public columns.
-    const loadUser = useCallback(async (authUser: SupabaseUser) => {
-        const { data, error } = await supabase.rpc("get_my_user");
-        if (error) console.error("Error loading profile:", error);
-        setUser({ ...authUser, ...((data as Partial<User> | null) ?? {}) });
-    }, []);
-
-    const refreshUser = useCallback(async () => {
-        const {
-            data: { session: current },
-        } = await supabase.auth.getSession();
-        if (current) await loadUser(current.user);
-    }, [loadUser]);
-
+    // Supabase warns against awaiting its own calls inside onAuthStateChange, so the listener only records the session
+    // and the effect below loads the profile.
     useEffect(() => {
-        // Fires INITIAL_SESSION right away, then on every sign-in/out and token refresh.
         const {
             data: { subscription },
-        } = supabase.auth.onAuthStateChange((event, newSession) => {
-            setSession(newSession ?? undefined);
+        } = supabase.auth.onAuthStateChange((_event, newSession) => {
+            setSession(newSession);
             if (!newSession) {
-                setUser(undefined);
+                setUser(null);
                 setLoading(false);
-                return;
             }
-            if (event === "TOKEN_REFRESHED") return;
-            // supabase-js can deadlock if this callback awaits other Supabase calls, so load the
-            // profile after it returns
-            setTimeout(() => {
-                loadUser(newSession.user).finally(() => setLoading(false));
-            }, 0);
         });
+        return () => subscription.unsubscribe();
+    }, []);
 
-        return () => {
-            subscription.unsubscribe();
+    // Password reset emails link back into the app with a session in the URL fragment. Listening here, rather than
+    // on the reset screen, catches links that arrive before that screen mounts.
+    useEffect(() => {
+        const handleUrl = (url: string | null | undefined) => {
+            const params = new URLSearchParams(url?.split("#")[1] ?? "");
+            const accessToken = params.get("access_token");
+            const refreshToken = params.get("refresh_token");
+            if (params.get("error_description")) toastError("That link is invalid or has expired. Please request a new one.");
+            else if (accessToken && refreshToken)
+                supabase.auth
+                    .setSession({ access_token: accessToken, refresh_token: refreshToken })
+                    .then(({ error }) => error && toastError("That link is invalid or has expired. Please request a new one."));
         };
-    }, [loadUser]);
+        Linking.getInitialURL().then(handleUrl);
+        const subscription = Linking.addEventListener("url", ({ url }) => handleUrl(url));
+        return () => subscription.remove();
+    }, []);
+
+    const authUser = session?.user;
+    useEffect(() => {
+        if (!authUser) return;
+        let cancelled = false;
+        fetchProfile(authUser.id)
+            .then((profile) => {
+                if (cancelled) return;
+                if (profile) setUser({ ...authUser, ...profile });
+                // The account was deleted (e.g. from another device), so this saved session is stale.
+                else supabase.auth.signOut({ scope: "local" });
+            })
+            .catch((error) => {
+                if (cancelled) return;
+                console.error("Error fetching profile:", error);
+                toastError("Couldn't load your profile. Please try again.");
+            })
+            .finally(() => !cancelled && setLoading(false));
+        return () => {
+            cancelled = true;
+        };
+    }, [authUser?.id]);
+
+    const refreshUser = useCallback(async () => {
+        if (!authUser) return;
+        try {
+            const profile = await fetchProfile(authUser.id);
+            if (profile) setUser({ ...authUser, ...profile });
+        } catch (error) {
+            console.error("Error refreshing profile:", error);
+        }
+    }, [authUser]);
+
+    const updateUser = useCallback((changes: Partial<Profile>) => {
+        setUser((current) => (current ? { ...current, ...changes } : current));
+    }, []);
+
+    const logout = useCallback(async () => {
+        const { error } = await supabase.auth.signOut();
+        if (error) toastError(error.message);
+    }, []);
 
     return (
-        <AuthContext.Provider
-            value={{
-                user,
-                setUser,
-                username,
-                setUsername,
-                location,
-                setLocation,
-                loading,
-                setLoading,
-                churches,
-                setChurches,
-                session,
-                setSession,
-                refreshUser,
-                logout: async () => {
-                    // the auth listener clears the session and the router returns to the login screen
-                    const { error } = await supabase.auth.signOut();
-                    if (error) {
-                        console.error("Error signing out:", error);
-                        toastError(error.message);
-                    }
-                },
-            }}
-        >
+        <AuthContext.Provider value={{ user, session, loading, refreshUser, updateUser, logout }}>
             {children}
         </AuthContext.Provider>
     );

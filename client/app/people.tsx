@@ -1,92 +1,127 @@
-import React, { useContext, useEffect, useState } from "react";
-import { ActivityIndicator, ScrollView, Text, TextInput, TouchableOpacity, View } from "react-native";
-import { router } from "expo-router";
+import { useContext, useEffect, useState } from "react";
+import { ActivityIndicator, FlatList, Text, TextInput, View } from "react-native";
+import { Stack } from "expo-router";
+import { Ionicons } from "@expo/vector-icons";
 import { AuthContext } from "@/components/authentication/AuthProvider";
-import SettingsStackHeader from "@/components/settings/SettingsStackHeader";
-import Avatar from "@/components/Avatar";
 import { colorSet } from "@/components/GlobalStyles";
-import { PostAuthor } from "@/components/feed/posts";
-import { supabase } from "@/supabase";
+import { toastError } from "@/components/GlobalFunctions";
+import PersonRow from "@/components/people/PersonRow";
+import FollowButton from "@/components/people/FollowButton";
+import {
+    FollowStatus,
+    Person,
+    Suggestion,
+    fetchFollowStatuses,
+    fetchSuggestions,
+    searchPeople,
+} from "@/components/people/people";
 
-const SEARCH_DELAY_MS = 300;
-
-export default function FindPeople() {
+export default function People() {
     const { user } = useContext(AuthContext);
-    const [query, setQuery] = useState("");
-    const [results, setResults] = useState<PostAuthor[]>([]);
-    const [searching, setSearching] = useState(false);
+    const [text, setText] = useState("");
+    const [results, setResults] = useState<Person[]>([]);
+    const [suggestions, setSuggestions] = useState<Suggestion[]>([]);
+    const [statuses, setStatuses] = useState<Record<string, FollowStatus>>({});
+    const [loading, setLoading] = useState(true);
+    const query = text.trim();
+    const searching = query.length >= 2;
+
+    const load = async (people: Person[]) => {
+        if (!user) return;
+        const found = await fetchFollowStatuses(user.id, people.map((person) => person.id));
+        setStatuses((current) => ({ ...current, ...found }));
+    };
 
     useEffect(() => {
-        // strip characters that have meaning in PostgREST filters / LIKE patterns
-        const term = query.trim().replace(/[%_,()*\\]/g, "");
-        if (term.length < 2 || !user) {
-            setResults([]);
-            setSearching(false);
-            return;
-        }
-        setSearching(true);
-        let cancelled = false;
+        (async () => {
+            try {
+                const list = await fetchSuggestions();
+                setSuggestions(list);
+                await load(list);
+            } catch (error) {
+                console.warn(error);
+                toastError("Couldn't load suggestions.");
+            } finally {
+                setLoading(false);
+            }
+        })();
+    }, [user?.id]);
+
+    useEffect(() => {
+        if (!searching) return setResults([]);
+        let current = true;
         const timer = setTimeout(async () => {
-            const { data, error } = await supabase
-                .from("users")
-                .select("id, username, name, imgurl")
-                .or(`username.ilike.%${term}%,name.ilike.%${term}%`)
-                .neq("id", user.id)
-                .limit(25);
-            if (cancelled) return;
-            if (error) console.error("Error searching users:", error);
-            setResults(((data ?? []) as PostAuthor[]).filter((u) => !user.blocked?.includes(u.id)));
-            setSearching(false);
-        }, SEARCH_DELAY_MS);
+            try {
+                const list = await searchPeople(query);
+                if (!current) return;
+                setResults(list);
+                await load(list);
+            } catch (error) {
+                console.warn(error);
+                if (current) toastError("Search failed. Please try again.");
+            }
+        }, 300);
         return () => {
-            cancelled = true;
+            current = false;
             clearTimeout(timer);
         };
-    }, [query, user]);
+    }, [query]);
+
+    if (!user) return null;
+
+    const rows: (Person | Suggestion)[] = searching ? results.filter((p) => p.id !== user.id) : suggestions;
+
+    const subtitle = (person: Person | Suggestion) => {
+        if (!("mutual_friends" in person)) return undefined;
+        if (person.mutual_friends > 0)
+            return `${person.mutual_friends} mutual friend${person.mutual_friends === 1 ? "" : "s"}`;
+        return person.same_church ? "Goes to your church" : undefined;
+    };
 
     return (
         <View className="flex-1 bg-primary1">
-            <SettingsStackHeader currentPage="Find People" />
-            <View className="px-6 pt-4">
+            <Stack.Screen options={{ title: "People" }} />
+            <View className="flex-row items-center mx-4 my-3 px-4 h-11 rounded-full bg-neutral11 gap-2">
+                <Ionicons name="search" size={18} color={colorSet.secondary6} />
                 <TextInput
-                    className="rounded-xl px-4 py-3 text-white text-base"
-                    style={{ backgroundColor: colorSet.neutral11 }}
-                    placeholder="Search by username or name"
-                    placeholderTextColor="#808080"
-                    value={query}
-                    onChangeText={setQuery}
+                    value={text}
+                    onChangeText={setText}
+                    placeholder="Search by name or username"
+                    placeholderTextColor={colorSet.secondary6}
                     autoCapitalize="none"
                     autoCorrect={false}
-                    autoFocus
+                    className="flex-1 text-white text-base"
+                    accessibilityLabel="Search people"
                 />
             </View>
-            <ScrollView contentContainerClassName="px-6 pt-4 pb-32 gap-3" keyboardShouldPersistTaps="handled">
-                {searching ? (
-                    <ActivityIndicator className="mt-8" />
-                ) : query.trim().length >= 2 && results.length === 0 ? (
-                    <Text className="text-secondary6 text-center mt-8">No one found.</Text>
-                ) : (
-                    results.map((person) => (
-                        <TouchableOpacity
-                            key={person.id}
-                            className="flex-row items-center gap-4"
-                            onPress={() => router.push({ pathname: "/user/[userId]", params: { userId: person.id } })}
-                        >
-                            <Avatar uri={person.imgurl} size={48} radius={12} />
-                            <View className="flex-1">
-                                <Text className="text-white text-base" numberOfLines={1}>
-                                    {person.name || person.username}
-                                </Text>
-                                {person.username && (
-                                    <Text className="text-secondary6 text-sm" numberOfLines={1}>
-                                        @{person.username}
-                                    </Text>
-                                )}
-                            </View>
-                        </TouchableOpacity>
-                    ))
-                )}
-            </ScrollView>
+            {loading && !searching ? (
+                <ActivityIndicator className="mt-10" color={colorSet.white} />
+            ) : (
+                <FlatList
+                    data={rows}
+                    keyExtractor={(person) => person.id}
+                    keyboardShouldPersistTaps="handled"
+                    ListHeaderComponent={
+                        !searching && rows.length > 0 ? (
+                            <Text className="text-secondary6 font-semibold uppercase text-xs tracking-wider px-5 pb-2">
+                                People you may know
+                            </Text>
+                        ) : undefined
+                    }
+                    renderItem={({ item }) => (
+                        <PersonRow
+                            person={item}
+                            subtitle={subtitle(item)}
+                            trailing={<FollowButton userId={item.id} status={statuses[item.id] ?? "none"} />}
+                        />
+                    )}
+                    ListEmptyComponent={
+                        <Text className="text-secondary6 text-center mt-10 px-8">
+                            {searching ? "No one found." : "Search for people by name or username."}
+                        </Text>
+                    }
+                />
+            )}
         </View>
     );
 }

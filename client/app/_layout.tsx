@@ -1,102 +1,95 @@
+import "../global.css";
 import { useContext } from "react";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
-import { AuthContext, AuthProvider } from "../components/authentication/AuthProvider";
-import { SafeAreaView } from "react-native-safe-area-context";
-import { ActivityIndicator, Platform, StatusBar, View } from "react-native";
-import { colorSet, GlobalStyles } from "../components/GlobalStyles";
+import { ActivityIndicator, StatusBar, View } from "react-native";
 import Toast, { ErrorToast, InfoToast, SuccessToast } from "react-native-toast-message";
-import { Stack } from "expo-router";
+import { DarkTheme, Stack, ThemeProvider } from "expo-router";
+import { AuthContext, AuthProvider } from "../components/authentication/AuthProvider";
+import { colorSet, GlobalStyles } from "../components/GlobalStyles";
 
-if (Platform.OS === "web") {
-    var { Toaster } = require("react-hot-toast");
-}
+const theme = {
+    ...DarkTheme,
+    colors: { ...DarkTheme.colors, background: colorSet.primary1, card: colorSet.primary1, primary: colorSet.primary4 },
+};
+
+const toastText = { fontSize: 16, fontWeight: "500" as const };
 
 export default function Layout() {
     return (
         <GestureHandlerRootView style={{ flex: 1 }}>
-            <AuthProvider>
-                <SafeAreaView className="w-full h-full bg-primary1">
+            <ThemeProvider value={theme}>
+                <AuthProvider>
                     <Routes />
                     <StatusBar barStyle="light-content" />
-                </SafeAreaView>
-            </AuthProvider>
-            {Platform.OS === "web" ? (
-                <Toaster position="top-center" containerClassName="!flex !flex-row !items-center !justify-center" />
-            ) : (
-                <Toast
-                    config={{
-                        success: (props) => (
-                            <SuccessToast
-                                {...props}
-                                style={{ borderLeftColor: "#69C779", marginTop: 20 }}
-                                contentContainerStyle={{ paddingHorizontal: 15 }}
-                                text1Style={{
-                                    fontSize: 18,
-                                    fontWeight: "400",
-                                    fontFamily: "Gilroy-SemiBold",
-                                }}
-                            />
-                        ),
-                        error: (props) => (
-                            <ErrorToast
-                                {...props}
-                                style={{ borderLeftColor: "#FE6301", marginTop: 20 }}
-                                contentContainerStyle={{ paddingHorizontal: 15 }}
-                                text1Style={{
-                                    fontSize: 18,
-                                    fontWeight: "400",
-                                    fontFamily: "Gilroy-SemiBold",
-                                }}
-                            />
-                        ),
-                        loading: (props) => (
-                            <InfoToast
-                                {...props}
-                                style={{ borderLeftColor: "#FFD700", marginTop: 20 }}
-                                contentContainerStyle={{ paddingHorizontal: 15 }}
-                                text1Style={{
-                                    fontSize: 18,
-                                    fontWeight: "400",
-                                    fontFamily: "Gilroy-SemiBold",
-                                }}
-                                renderLeadingIcon={() => <ActivityIndicator size="small" color={colorSet.primary2} />}
-                            />
-                        ),
-                    }}
-                />
-            )}
+                </AuthProvider>
+            </ThemeProvider>
+            <Toast
+                config={{
+                    success: (props) => (
+                        <SuccessToast {...props} style={{ borderLeftColor: "#69C779" }} text1Style={toastText} />
+                    ),
+                    error: (props) => (
+                        <ErrorToast
+                            {...props}
+                            style={{ borderLeftColor: "#FE6301" }}
+                            text1Style={toastText}
+                            text1NumberOfLines={3}
+                        />
+                    ),
+                    info: (props) => <InfoToast {...props} style={{ borderLeftColor: "#FFD700" }} text1Style={toastText} />,
+                }}
+            />
         </GestureHandlerRootView>
     );
 }
 
 function Routes() {
-    const { loading, session } = useContext(AuthContext);
+    const { loading, user } = useContext(AuthContext);
 
     if (loading) {
         return (
             <View style={GlobalStyles.container}>
-                <ActivityIndicator size="large" />
+                <ActivityIndicator size="large" color={colorSet.white} />
             </View>
         );
     }
 
     return (
-        <Stack initialRouteName={session ? "(tabs)" : "email-login"}>
-            <Stack.Protected guard={!!session}>
+        <Stack
+            screenOptions={{
+                headerStyle: { backgroundColor: colorSet.primary1 },
+                headerTintColor: colorSet.white,
+                headerShadowVisible: false,
+                headerBackButtonDisplayMode: "minimal",
+                contentStyle: { backgroundColor: colorSet.primary1 },
+            }}
+        >
+            <Stack.Screen name="index" options={{ headerShown: false }} />
+            <Stack.Protected guard={!!user}>
                 <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
-                <Stack.Screen name="post/new" options={{ headerShown: false, presentation: "modal" }} />
-                <Stack.Screen name="post/[postId]" options={{ headerShown: false }} />
-                <Stack.Screen name="user/[userId]" options={{ headerShown: false }} />
-                <Stack.Screen name="people" options={{ headerShown: false }} />
-                <Stack.Screen name="follow-requests" options={{ headerShown: false }} />
-                <Stack.Screen name="church-admin/[churchId]" options={{ headerShown: false }} />
+                <Stack.Screen name="church/[id]/index" options={{ title: "" }} />
+                <Stack.Screen name="church/[id]/claim" options={{ title: "Claim Church", presentation: "modal" }} />
+                <Stack.Screen name="church/[id]/manage" options={{ title: "Manage Church" }} />
+                <Stack.Screen name="user/[id]" options={{ title: "" }} />
+                <Stack.Screen name="connections/[id]" options={{ title: "Connections" }} />
+                <Stack.Screen name="people" options={{ title: "People" }} />
+                <Stack.Screen name="follow-requests" options={{ title: "Follow Requests" }} />
+                <Stack.Screen name="post/[id]" options={{ title: "Post" }} />
+                <Stack.Screen name="new-post" options={{ title: "New Post", presentation: "modal" }} />
+                <Stack.Screen name="edit-profile" options={{ title: "Edit Profile", presentation: "modal" }} />
+                <Stack.Screen name="settings/index" options={{ title: "Settings" }} />
+                <Stack.Screen name="settings/privacy" options={{ title: "Privacy" }} />
+                <Stack.Screen name="settings/blocked" options={{ title: "Blocked Accounts" }} />
+                <Stack.Screen name="settings/account" options={{ title: "Account" }} />
             </Stack.Protected>
-            <Stack.Protected guard={!session}>
+            <Stack.Protected guard={!user}>
                 <Stack.Screen name="email-login" options={{ headerShown: false }} />
                 <Stack.Screen name="email-signup" options={{ headerShown: false }} />
+                <Stack.Screen name="forgot-password" options={{ title: "Reset Password" }} />
             </Stack.Protected>
-            {/* reachable signed in or out: the reset link signs the user in partway through */}
-            <Stack.Screen name="reset-password" options={{ headerShown: false }} />
+            {/* Reached from the password reset email, signed in or not. */}
+            <Stack.Screen name="reset-password" options={{ title: "New Password" }} />
+            <Stack.Screen name="legal" options={{ title: "Terms & Privacy" }} />
         </Stack>
     );
 }

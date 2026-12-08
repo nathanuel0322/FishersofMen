@@ -1,80 +1,61 @@
-import React, { useContext, useEffect, useState } from "react";
-import { ActivityIndicator, KeyboardAvoidingView, Platform, Text, TouchableOpacity, View } from "react-native";
-import * as Linking from "expo-linking";
+import { useContext, useState } from "react";
+import { ActivityIndicator, Text, View } from "react-native";
 import { router } from "expo-router";
+import FormInput from "@/components/FormInput";
+import FormButton from "@/components/FormButton";
 import { supabase } from "@/supabase";
+import { toastError, toastSuccess } from "@/components/GlobalFunctions";
 import { AuthContext } from "@/components/authentication/AuthProvider";
-import ChangePasswordForm from "@/components/ChangePasswordForm";
 import { colorSet } from "@/components/GlobalStyles";
 
-// Opened from the password-reset email (see "Forgot Password?" on the login screen).
-// Supabase appends the recovery session to the redirect URL: as a #fragment with the default
-// implicit flow, or as ?code= with the PKCE flow. Both are handled.
+/**
+ * Sets a new password, either after opening the reset email's link (AuthProvider signs in from it) or when signed in.
+ */
 export default function ResetPassword() {
-    const url = Linking.useURL();
     const { session } = useContext(AuthContext);
-    const [status, setStatus] = useState<"checking" | "ready" | "error">("checking");
-    const [errorMessage, setErrorMessage] = useState("");
+    const [password, setPassword] = useState("");
+    const [confirmPassword, setConfirmPassword] = useState("");
+    const [saving, setSaving] = useState(false);
 
-    useEffect(() => {
-        if (!url) return;
-        (async () => {
-            const [beforeHash, fragment = ""] = url.split("#");
-            const query = beforeHash.split("?")[1] ?? "";
-            const params = new URLSearchParams(`${query}&${fragment}`);
+    const save = async () => {
+        if (password.length < 8) return toastError("Passwords must be at least 8 characters.");
+        if (password !== confirmPassword) return toastError("Passwords don't match.");
+        setSaving(true);
+        const { error } = await supabase.auth.updateUser({ password });
+        setSaving(false);
+        if (error) return toastError(error.message);
+        toastSuccess("Password updated.");
+        router.replace("/maps");
+    };
 
-            const linkError = params.get("error_description");
-            if (linkError) {
-                fail(linkError.replace(/\+/g, " "));
-                return;
-            }
-
-            const accessToken = params.get("access_token");
-            const refreshToken = params.get("refresh_token");
-            const code = params.get("code");
-            if (accessToken && refreshToken) {
-                const { error } = await supabase.auth.setSession({
-                    access_token: accessToken,
-                    refresh_token: refreshToken,
-                });
-                if (error) return fail(error.message);
-            } else if (code) {
-                const { error } = await supabase.auth.exchangeCodeForSession(code);
-                if (error) return fail(error.message);
-            } else if (!session) {
-                return fail("This reset link is invalid or has expired.");
-            }
-            setStatus("ready");
-        })();
-        // only re-run for a new link, not when the session it creates comes back through context
-        // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [url]);
-
-    function fail(message: string) {
-        console.error("Password reset link error:", message);
-        setErrorMessage(message);
-        setStatus("error");
-    }
+    if (!session)
+        return (
+            <View className="flex-1 items-center justify-center px-8 gap-4 bg-primary1">
+                <ActivityIndicator size="large" color={colorSet.white} />
+                <Text className="text-secondary6 text-center">Opening your reset link…</Text>
+            </View>
+        );
 
     return (
-        <KeyboardAvoidingView
-            className="flex-1 justify-center px-8 gap-6"
-            style={{ backgroundColor: colorSet.primary1 }}
-            behavior={Platform.OS === "ios" ? "padding" : undefined}
-        >
-            <Text className="text-white text-2xl text-center">Reset Password</Text>
-            {status === "checking" && <ActivityIndicator size="large" />}
-            {status === "error" && (
-                <View className="gap-6 items-center">
-                    <Text className="text-secondary6 text-center text-base">{errorMessage}</Text>
-                    <TouchableOpacity onPress={() => router.replace(session ? "/(tabs)/maps" : "/email-login")}>
-                        <Text className="text-accent1 text-lg font-medium">Back to the app</Text>
-                    </TouchableOpacity>
-                </View>
-            )}
-            {status === "ready" && (
-                <ChangePasswordForm submitLabel="Set New Password" onSuccess={() => router.replace("/(tabs)/maps")} />
-            )}
-        </KeyboardAvoidingView>
+        <View className="flex-1 items-center px-8 pt-10 bg-primary1">
+            <FormInput
+                labelValue={password}
+                onChangeText={setPassword}
+                placeholderText="New password (8+ characters)"
+                secureTextEntry
+                autoComplete="new-password"
+                textContentType="newPassword"
+            />
+            <FormInput
+                labelValue={confirmPassword}
+                onChangeText={setConfirmPassword}
+                placeholderText="Confirm new password"
+                secureTextEntry
+                textContentType="newPassword"
+                returnKeyType="done"
+                onSubmitEditing={save}
+            />
+            <FormButton buttonTitle="Save Password" onPress={save} loading={saving} />
+        </View>
     );
 }
