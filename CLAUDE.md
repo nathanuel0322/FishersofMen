@@ -12,6 +12,7 @@ Expo (SDK 58, expo-router, NativeWind) church finder and church feed app in `cli
   pg_net with a shared secret (Vault `moderator_webhook_secret` must equal the function's `MODERATOR_WEBHOOK_SECRET`).
 - `landing/` is the static pre-launch page (no build step). Signups go through the `join_waitlist` RPC into
   `public.waitlist`, which only the service role can read; `?ref=<channel>` on the URL is saved as `source`.
+  It deploys to GitHub Pages (getfishersofmen.com) via `.github/workflows/landing.yml` when `landing/` changes.
 - `scripts/import-churches.mjs` loads churches from OpenStreetMap (not Google Places: cost and caching terms).
   It never overwrites verified (claimed) churches.
 
@@ -20,6 +21,8 @@ Expo (SDK 58, expo-router, NativeWind) church finder and church feed app in `cli
 - `npm run db:start`, `npm start`, `npm run ios` from the repo root. Use `npm run ios`, not `npx expo run:ios`:
   Xcode 27 replaced Simulator.app with DeviceHub, which Expo doesn't handle yet. CocoaPods needs `LANG=en_US.UTF-8`.
 - Type check: `cd client && npx tsc --noEmit`.
+- Node 24 (`.nvmrc`; `nvm use`): Expo 58 and React Native 0.88 don't support Node 23.
+- `master` and `app-store-readiness` point at the same commit; to change both, `git push --atomic origin master master:app-store-readiness`.
 - Database tests: `npm run db:test` (pgTAP files in `supabase/tests/`, run against the local DB after `npm run db:reset`).
 - Import `ThemeProvider`/`useIsFocused` from `expo-router`, not `@react-navigation/native` (expo-router 58 bundles
   its own copy).
