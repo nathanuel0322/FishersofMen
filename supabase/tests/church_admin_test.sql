@@ -21,6 +21,23 @@ insert into public.church_admins (church_id, user_id, role) values
     (990001, '00000000-0000-0000-0000-000000000102', 'admin');
 insert into public.posts (id, user_id, church_id, title) values (990001, '00000000-0000-0000-0000-000000000103', 990001, 'Hello');
 
+-- audit fixes (20261215000000_audit_fixes.sql)
+select ok(not has_table_privilege('anon', 'public.public_profiles', 'select'), 'signed-out visitors cannot list profiles');
+select ok(not has_table_privilege('authenticated', 'public.public_profiles', 'insert, update, delete'),
+          'nobody writes through public_profiles');
+select pg_temp.login('00000000-0000-0000-0000-000000000104');
+select throws_ok($$ insert into public.posts (church_id, title, pinned) values (990001, 'Look at me', true) $$,
+                 '42501', null, 'members cannot pin their own post as they create it');
+select pg_temp.login('00000000-0000-0000-0000-000000000103');
+insert into public.blocks (blocked_id) values ('00000000-0000-0000-0000-000000000104');
+select pg_temp.login('00000000-0000-0000-0000-000000000104');
+select throws_ok($$ insert into public.comments (post_id, content) values (990001, 'hi') $$,
+                 '42501', null, 'a blocked user cannot comment on the blocker''s post');
+select throws_ok($$ insert into public.post_likes (post_id) values (990001) $$,
+                 '42501', null, 'a blocked user cannot like the blocker''s post');
+select pg_temp.login('00000000-0000-0000-0000-000000000103');
+delete from public.blocks where blocked_id = '00000000-0000-0000-0000-000000000104';
+
 -- members and roles
 select pg_temp.login('00000000-0000-0000-0000-000000000103');
 select throws_ok($$ select * from public.get_church_members(990001) $$, '42501', null, 'members cannot list members');

@@ -119,6 +119,9 @@ export const AuthProvider = ({ children }: React.PropsWithChildren) => {
                 if (cancelled) return;
                 console.error("Error fetching profile:", error);
                 toastError("Couldn't load your profile. Please try again.");
+                // Without a profile the app shows the login screen, and this effect only runs again when the
+                // user changes, so drop the session: signing in again then loads the profile.
+                supabase.auth.signOut({ scope: "local" });
             })
             .finally(() => !cancelled && setLoading(false));
         return () => {
