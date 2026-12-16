@@ -33,6 +33,7 @@ Expo (SDK 58, expo-router, NativeWind) church finder and church feed app in `cli
   build at the hosted project, start Metro with `EXPO_PUBLIC_SUPABASE_URL`/`EXPO_PUBLIC_SUPABASE_KEY` set in the
   shell; those win over both files. Store builds get the hosted values from `client/eas.json` (EAS doesn't upload
   gitignored `.env` files).
+- Open: `20261215000000_audit_fixes.sql` is pushed but not yet applied to the hosted project (`supabase db push --db-url`, below); its pgTAP cases in `church_admin_test.sql` have not been run. Audit items left for a decision: report and claim inserts send an email each with no rate limit, posts and comments are readable by every signed-in user (the new-post copy says "members of your church"), and church admins can read `reports.reporter_id`.
 - Hosted project ref: `akrqfgiijljdrcggnokg`. Email confirmation is off there; the default Supabase sender only
   reaches team addresses, so password-reset emails need custom SMTP before launch.
 - Local function secrets go in `supabase/functions/.env` (gitignored). Never add `[edge_runtime.secrets]` to
